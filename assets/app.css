@@ -7680,3 +7680,7 @@ table.v8400Tabla tr.v8400Fila:hover td.v8400ColProd{background:#f7faff}
 
 /* V86.420 · Can Sum / Can Min / presencia / existencia */
 .v8400ThSub{color:var(--mut2);font-weight:700;letter-spacing:.3px}
+.v8400Limpiar{appearance:none;border:1px solid var(--line2);background:#f7f9fd;font:inherit;
+  font-weight:700;font-size:12.5px;color:var(--brand2);padding:8px 14px;border-radius:10px;cursor:pointer}
+.v8400Limpiar:hover{background:#eef3ff;border-color:var(--brand)}
+.v8400Limpiar:focus-visible{outline:2px solid var(--brand);outline-offset:2px}

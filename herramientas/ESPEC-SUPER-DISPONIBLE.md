@@ -127,8 +127,11 @@ Seis no coinciden por texto:
 | JAMAR MEDELLIN | `B8` | Mayorca |
 | JAMAR SUR | `29` | Trinitarias |
 
-Las dos últimas se dedujeron por descarte y están respaldadas por el cuadre de
-unidades contra el corte, pero conviene que Comercial las confirme.
+Esta tabla quedó **confirmada contra el propio corte**: el bloque `D.map` del
+`llavero.json` trae la equivalencia entre el código del Llavero y el del
+sistema comercial, y coincide con todas las filas (`B8` → `A3` Medellín,
+`29` → `B5` Sur, `CV` → `10`, `C6` → `A8`, `F6` → `B4`, `45` → `F6`). Ya no
+hay nada deducido aquí.
 
 Si llega un Excel con una tienda que no esté en esta tabla, **no inventar el
 código**: es mejor que el proceso falle y se avise.
@@ -167,7 +170,11 @@ en la hoja `Presencias` del Excel. Nada de eso hay que mandarlo en el bloque
 `SD`:
 
 - **Can Sum** es el `stock` de la fila de inventario de la tienda.
-- **Can Min** es el campo `presencia` de esa misma fila. Se comprobó contra la
+- **Can Min** es el campo `presencia` de esa misma fila, y cuando la tienda no
+  tiene fila del producto se busca en el bloque `GP` del corte, que trae
+  `[canSum, canMin]` de todo lo que la tienda debería manejar, incluido lo que
+  tiene en cero. `GP` está indexado con los códigos del sistema comercial, así
+  que la equivalencia la da `D.map`. Se comprobó contra la
   columna `CAN MIN SUM` de la hoja `Presencias`: coincide en 13.945 de 13.952
   posiciones tienda-código, y las siete que no, son el día de diferencia entre
   el corte y el Excel.

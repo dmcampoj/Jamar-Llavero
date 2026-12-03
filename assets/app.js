@@ -14891,7 +14891,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   'use strict';
   var DATOS=null,CARGANDO=null,FALLO=null;
   var VISTA='consolidado',TOPE=200,mostrar=TOPE;
-  var filtro={q:'',estado:'',tipo:'',tenencia:''};
+  var filtro={q:'',estado:'',tipo:'',tenencia:'',cat:'',lin:'',sub:''};
   var ESTADO_CLASE={1:'alta',2:'suficiente',3:'ajustada',4:'limitada',5:'inactivo'};
 
   function s(v){return v==null?'':String(v)}
@@ -14933,12 +14933,31 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
      Presencias del Excel en 13.945 de 13.952 posiciones, y las que no, son el
      dia de diferencia entre el corte y el archivo.  Por eso no hace falta
      mandarlo en el bloque del mes: se refresca solo todos los dias. */
+  /* El bloque GP del corte trae, por tienda, [canSum, canMin] de TODO lo que
+     la tienda deberia manejar, incluidos los codigos que tiene en cero.  El
+     inventario, en cambio, solo lista lo que esta fisicamente.  Por eso se
+     parte de GP y el inventario manda encima: asi aparecen los productos con
+     minimo asignado y sin una sola unidad, que son los que interesa ver.
+     GP esta indexado con los codigos del sistema comercial, no con los del
+     Llavero; la equivalencia la da D.map. */
+  function bloqueGP(cod){
+    try{
+      var raiz=(typeof DB!=='undefined'&&DB)?DB:null;
+      if(!raiz||!raiz.GP||!raiz.D||!raiz.D.map)return null;
+      return raiz.GP[raiz.D.map[cod]]||null;
+    }catch(_){return null}
+  }
   function corteTienda(cod){
     if(cacheTienda&&cacheTiendaCod===cod)return cacheTienda;
     var m={},t=tiendas()[cod],inv=(t&&t.inventario)||[];
+    var g=bloqueGP(cod);
+    if(g)Object.keys(g).forEach(function(c){
+      var v=g[c]||[];
+      m[c]={stock:n(v[0]),canMin:n(v[1])};
+    });
     for(var i=0;i<inv.length;i++){
       var c=s(inv[i].codigo);
-      if(c&&!m[c])m[c]={stock:n(inv[i].stock),canMin:n(inv[i].presencia)};
+      if(c)m[c]={stock:n(inv[i].stock),canMin:n(inv[i].presencia)};
     }
     cacheTiendaCod=cod;cacheTienda=m;
     return m;
@@ -14991,6 +15010,10 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       canSum:mi?mi.stock:0,
       cobertura:cobertura(fila)
     };
+  }
+  function clas(f){
+    var p=maestro(f.c)||{};
+    return {cat:s(p.cat)||s(f.cat),lin:s(p.lin)||s(f.lin),sub:s(p.sub)||s(f.sub)};
   }
   function cobertura(fila){
     var con=0;
@@ -15085,15 +15108,25 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     }).join('');
   }
   function tablaCobertura(idx){
+    /* Dos porcentajes distintos, y conviene no confundirlos:
+       - "% del portafolio" reparte los 2.002 codigos entre los estados, asi
+         que la columna suma 100.
+       - "% Cobertura" es, dentro de cada estado, cuantos de esos codigos tiene
+         la tienda.  Cada uno se divide por un total distinto, por eso NO suma
+         100 y no deberia: cinco estados cubiertos al 40% dan 200, no 100. */
+    var TOT=contar(idx,function(){return true;}).tot||1;
     function linea(nombre,c,clase){
+      var peso=c.tot/TOT*100;
       return '<tr class="'+clase+'"><td>'+nombre+'</td>'
         +'<td class="num">'+fInt(c.tot)+'</td>'
+        +'<td class="num">'+pct(peso)+'</td>'
         +'<td class="num">'+fInt(c.con)+'</td>'
         +'<td class="num"><b>'+pct(c.p)+'</b></td>'
         +'<td><div class="v8400Bar"><i style="width:'+c.p.toFixed(1)+'%"></i></div></td></tr>';
     }
     var h='<table class="v8400Resumen"><thead><tr><th>Estado de disponibilidad</th>'
-      +'<th class="num">Códigos</th><th class="num">Con unidades</th>'
+      +'<th class="num">Códigos</th><th class="num">% del portafolio</th>'
+      +'<th class="num">Con unidades</th>'
       +'<th class="num">% Cobertura</th><th>&nbsp;</th></tr></thead><tbody>';
     DATOS.estados.forEach(function(e){
       var c=contar(idx,function(f){return f.e===e.n;});
@@ -15117,19 +15150,56 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     return s(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   }
   function filtradas(idx){
-    var q=normalizar(filtro.q).trim();
+    /* Se buscan todas las palabras sueltas, en cualquier orden: quien escribe
+       "donny nochero" espera el mismo resultado que con "nochero donny". */
+    var q=normalizar(filtro.q).trim().split(/\s+/).filter(Boolean);
     return DATOS.rows.filter(function(f){
       if(filtro.estado&&String(f.e)!==filtro.estado)return false;
       if(filtro.tipo&&tipoDe(f)!==filtro.tipo)return false;
+      if(filtro.cat||filtro.lin||filtro.sub){
+        var k=clas(f);
+        if(filtro.cat&&k.cat!==filtro.cat)return false;
+        if(filtro.lin&&k.lin!==filtro.lin)return false;
+        if(filtro.sub&&k.sub!==filtro.sub)return false;
+      }
       var tiene=unidades(f,idx)>=1;
       if(filtro.tenencia==='si'&&!tiene)return false;
       if(filtro.tenencia==='no'&&tiene)return false;
-      if(q){
-        var p=maestro(f.c)||{};
-        if(normalizar(f.c+' '+f.n+' '+s(p.n)).indexOf(q)<0)return false;
+      if(q.length){
+        var p=maestro(f.c)||{},texto=normalizar(f.c+' '+f.n+' '+s(p.n));
+        for(var i=0;i<q.length;i++)if(texto.indexOf(q[i])<0)return false;
       }
       return true;
     });
+  }
+  /* Las tres listas van en cascada: las lineas son las de la categoria
+     escogida y las sublineas las de esa linea, para no ofrecer combinaciones
+     que no existen en el portafolio. */
+  function valores(campo,cond){
+    var vistos={},lista=[];
+    DATOS.rows.forEach(function(f){
+      var k=clas(f),v=k[campo];
+      if(!v||!cond(k)||vistos[v])return;
+      vistos[v]=1;lista.push(v);
+    });
+    return lista.sort(function(a,b){return a.localeCompare(b,'es')});
+  }
+  function opciones(lista,sel,todos){
+    return '<option value="">'+esc(todos)+'</option>'+lista.map(function(v){
+      return '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(v)+'</option>';
+    }).join('');
+  }
+  function pintarFiltros(){
+    if(!DATOS)return;
+    var c=document.getElementById('v8400FCat'),
+        l=document.getElementById('v8400FLin'),
+        b=document.getElementById('v8400FSub');
+    if(c)c.innerHTML=opciones(valores('cat',function(){return true}),filtro.cat,'Todas las categorías');
+    if(l)l.innerHTML=opciones(valores('lin',function(k){
+      return !filtro.cat||k.cat===filtro.cat;}),filtro.lin,'Todas las líneas');
+    if(b)b.innerHTML=opciones(valores('sub',function(k){
+      return (!filtro.cat||k.cat===filtro.cat)&&(!filtro.lin||k.lin===filtro.lin);}),
+      filtro.sub,'Todas las sublíneas');
   }
   function imagen(cod){
     try{return typeof imageThumb==='function'?imageThumb(cod,'sm'):''}catch(_){return ''}
@@ -15214,8 +15284,9 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var idx=indiceTienda(tiendaActual());
     var datos=[['Resumen de cobertura · '+nombreTienda(tiendaActual())],
       ['Cobertura = códigos con al menos una unidad en la tienda'],[],
-      ['Estado / Tipo','Códigos','Con unidades','% Cobertura']];
-    function linea(nom,c){datos.push([nom,c.tot,c.con,c.tot?c.con/c.tot:0])}
+      ['Estado / Tipo','Códigos','% del portafolio','Con unidades','% Cobertura']];
+    var TOT=contar(idx,function(){return true}).tot||1;
+    function linea(nom,c){datos.push([nom,c.tot,c.tot/TOT,c.con,c.tot?c.con/c.tot:0])}
     DATOS.estados.forEach(function(e){
       var c=contar(idx,function(f){return f.e===e.n});
       if(!c.tot)return;
@@ -15257,7 +15328,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     }
     XLSX.utils.book_append_sheet(wb,ws,'Consolidado');
     var wr=XLSX.utils.aoa_to_sheet(hojaResumen());
-    wr['!cols']=[{wch:44},{wch:11},{wch:14},{wch:13}];
+    wr['!cols']=[{wch:44},{wch:11},{wch:17},{wch:14},{wch:13}];
     XLSX.utils.book_append_sheet(wb,wr,'Resumen Cobertura');
     XLSX.writeFile(wb,nombreArchivo());
     if(typeof toast==='function')toast('Excel generado con '+(portafolio.length-1)+' productos.','ok');
@@ -15344,9 +15415,13 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<button class="v8400Excel" type="button" id="v8400Excel" title="Descargar en Excel con la información del corte de hoy">⬇ Excel</button></div></div>'
       +'<div class="cbody"><div class="v8400Filtros">'
       +'<input id="v8400Q" type="search" placeholder="Buscar código o producto…" aria-label="Buscar">'
+      +'<select id="v8400FCat" aria-label="Categoría"></select>'
+      +'<select id="v8400FLin" aria-label="Línea"></select>'
+      +'<select id="v8400FSub" aria-label="Sublínea"></select>'
       +'<select id="v8400FEstado" aria-label="Estado de disponibilidad"><option value="">Todos los estados</option>'+ops+'</select>'
       +'<select id="v8400FTipo" aria-label="Tipo"><option value="">Core y complemento</option><option value="CORE">Core</option><option value="COMPLEMENTO">Complemento</option></select>'
       +'<select id="v8400FTen" aria-label="Tenencia"><option value="">Todo el portafolio</option><option value="si">Solo lo que tengo</option><option value="no">Lo que no tengo</option></select>'
+      +'<button class="v8400Limpiar" type="button" id="v8400Limpiar">Limpiar filtros</button>'
       +'</div>'
       +'<div class="v8400TablaWrap"><table class="v8400Tabla"><thead><tr>'
       +'<th class="v8400ColProd">Producto</th><th>Categoría</th><th>Línea</th><th>Sublínea</th>'
@@ -15370,6 +15445,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     }
     c.innerHTML=cabecera()+panelCobertura()+panelConsolidado();
     pintarCobertura();
+    pintarFiltros();
     mostrar=TOPE;
     pintarTabla();
     enlazar();
@@ -15383,6 +15459,16 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       b.classList.toggle('on',b.getAttribute('data-sd-vista')===v);
     });
   }
+  function limpiarFiltros(){
+    filtro={q:'',estado:'',tipo:'',tenencia:'',cat:'',lin:'',sub:''};
+    var q=document.getElementById('v8400Q');if(q)q.value='';
+    ['v8400FEstado','v8400FTipo','v8400FTen'].forEach(function(id){
+      var e=document.getElementById(id);if(e)e.value='';
+    });
+    pintarFiltros();
+    mostrar=TOPE;
+    pintarTabla();
+  }
   function enlazar(){
     var cont=document.getElementById('content');
     if(!cont||cont.__v8400)return;
@@ -15394,6 +15480,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       if(mas){mostrar+=TOPE;pintarTabla();return}
       var xls=ev.target.closest?ev.target.closest('#v8400Excel'):null;
       if(xls){exportar();return}
+      var lim=ev.target.closest?ev.target.closest('#v8400Limpiar'):null;
+      if(lim){limpiarFiltros();return}
       var exp=ev.target.closest?ev.target.closest('.v8400Expandir'):null;
       if(exp){var tr=exp.closest('tr');if(tr)abrirDetalle(tr);return}
     });
@@ -15414,6 +15502,13 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       if(id==='v8400FEstado'||id==='v8400FTipo'||id==='v8400FTen'){
         filtro[id==='v8400FEstado'?'estado':id==='v8400FTipo'?'tipo':'tenencia']=ev.target.value;
         mostrar=TOPE;pintarTabla();
+      }else if(id==='v8400FCat'||id==='v8400FLin'||id==='v8400FSub'){
+        /* Al cambiar una, las de abajo se sueltan: si no, queda una sublinea
+           escogida que ya no pertenece a la linea nueva y la tabla sale vacia. */
+        if(id==='v8400FCat'){filtro.cat=ev.target.value;filtro.lin='';filtro.sub='';}
+        else if(id==='v8400FLin'){filtro.lin=ev.target.value;filtro.sub='';}
+        else filtro.sub=ev.target.value;
+        pintarFiltros();mostrar=TOPE;pintarTabla();
       }
     });
     cont.__v8400=true;
