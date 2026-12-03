@@ -1,0 +1,4 @@
+# Carpetas de trabajo local: salen de herramientas de prueba y no son parte
+# del sitio publicado.
+.playwright-mcp/
+brag-output/
