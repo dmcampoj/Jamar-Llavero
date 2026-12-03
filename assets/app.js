@@ -14983,7 +14983,25 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   /* ---------- ficha completa de una fila ---------- */
   function ficha(fila,idx){
     var p=maestro(fila.c)||{},c=corte()[fila.c]||null;
-    var cendis=c?c.cendis:null,oc=c?c.oc:0;
+    /* El corte solo trae fila de inventario de lo que alguna tienda tiene
+       fisicamente, asi que uno de cada cuatro codigos del portafolio se
+       quedaba sin CENDIS ni orden de compra.  Para esos se cae al maestro,
+       que trae dispCendis a nivel nacional (coincide con el del inventario
+       en las 1.527 filas donde estan los dos), y al transito del mes, que es
+       la misma orden de compra segun Comercial.  Queda marcado como dato del
+       archivo del mes para no hacerlo pasar por cifra del dia. */
+    var cendis=c?c.cendis:(p.dispCendis==null?null:n(p.dispCendis));
+    /* El CENDIS de SAP va neto de compromisos, asi que puede venir en
+       negativo: hay mas unidades prometidas que existencias.  Para quien
+       pide, eso es cero disponible, y asi se muestra, igual que en el resto
+       del Llavero.
+       El disponible del mes suma la orden de compra sobre ese cero, sin
+       restar lo comprometido.  Queda pendiente de definir con Comercial si
+       esas unidades ya comprometidas deben descontarse de la orden que
+       llega. */
+    if(cendis!=null&&cendis<0)cendis=0;
+    var oc=c?c.oc:n(fila.tr);
+    var delMes=!c&&cendis!=null;
     var mias=unidades(fila,idx);
     /* Can Sum son las unidades del portafolio del mes; Can Min, el minimo de
        exhibicion que manda el corte de hoy.  Presencia y existencia son las
@@ -15001,6 +15019,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       cendis:cendis,
       oc:oc,
       fechaOC:c?c.fecha:'',
+      delMes:delMes,
       dispMes:cendis==null?null:cendis+oc,
       invMes:n(fila.inv),
       trMes:n(fila.tr),
@@ -15215,7 +15234,9 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<td class="v8400Tenue">'+esc(d.sub)+'</td>'
       +'<td><span class="v8400Tipo">'+esc(d.tipo)+'</span></td>'
       +'<td><span class="v8400Pill e'+ESTADO_CLASE[d.estado]+'">'+d.estado+'. '+esc(etiquetaEstado(d.estado))+'</span></td>'
-      +'<td class="num">'+(d.cendis==null?'<span class="v8400Nulo">—</span>':fInt(d.cendis))+'</td>'
+      +'<td class="num"'+(d.delMes?' title="Del archivo del mes: ninguna tienda tiene el producto, asi que el corte de hoy no lo reporta."':'')+'>'
+      +(d.cendis==null?'<span class="v8400Nulo">—</span>'
+        :fInt(d.cendis)+(d.delMes?'<div class="v8400ProdCod">del mes</div>':''))+'</td>'
       +'<td class="num">'+(d.oc?fInt(d.oc)+(d.fechaOC?'<div class="v8400ProdCod">llega '+esc(d.fechaOC)+'</div>':''):'<span class="v8400Nulo">—</span>')+'</td>'
       +'<td class="num"><b>'+(d.dispMes==null?'<span class="v8400Nulo">—</span>':fInt(d.dispMes))+'</b></td>'
       +'<td><div class="v8400Cob"><div class="v8400Bar"><i style="width:'+d.cobertura.toFixed(1)+'%"></i></div><b>'+Math.round(d.cobertura)+'%</b></div></td>'
