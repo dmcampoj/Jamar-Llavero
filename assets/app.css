@@ -7549,3 +7549,134 @@ body[data-v8620-view="dashboard"] .v8657TrendSvg{
 
 /* V86.381 · unidades que vienen del inventario y no de SEUS. */
 .v381Inv{color:var(--mut);font-weight:700;font-size:9.5px;margin-left:2px}
+
+/* ===== V86.400 · Súper Disponible ===== */
+.v8400Card0 .cnum.n1{background:var(--brandGrad);color:#fff}
+.v8400Tabs{display:flex;gap:8px;flex-wrap:wrap}
+.v8400Tab{appearance:none;border:1px solid var(--line2);background:#f7f9fd;color:var(--mut);
+  font:inherit;font-weight:700;font-size:13px;padding:9px 16px;border-radius:11px;cursor:pointer;transition:.14s}
+.v8400Tab:hover{color:var(--ink2);background:#eef3ff}
+.v8400Tab.on{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 16px rgba(47,107,255,.28)}
+.v8400Tab:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+.v8400Tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.v8400Card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 15px;border-top:4px solid var(--tono,var(--brand))}
+.v8400Card.ealta{--tono:#16a34a}
+.v8400Card.esuficiente{--tono:#2f6bff}
+.v8400Card.eajustada{--tono:#f39c12}
+.v8400Card.elimitada{--tono:#ef4d5a}
+.v8400Card.einactivo{--tono:#8b5cf6}
+.v8400CardTop{font-size:11px;font-weight:800;letter-spacing:.3px;color:var(--tono);text-transform:uppercase}
+.v8400CardBig{font-size:28px;font-weight:800;margin:5px 0 2px;font-variant-numeric:tabular-nums}
+.v8400CardSub{font-size:11.5px;color:var(--mut)}
+.v8400CardMini{display:flex;gap:14px;margin-top:9px;font-size:11.5px;color:var(--ink2)}
+.v8400CardMini b{font-variant-numeric:tabular-nums}
+.v8400Bar{height:7px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
+.v8400Bar i{display:block;height:100%;border-radius:6px;background:var(--tono,var(--brand))}
+
+.v8400ResumenWrap{margin-top:16px;overflow-x:auto}
+table.v8400Resumen{border-collapse:collapse;width:100%;min-width:600px}
+table.v8400Resumen th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);
+  text-align:left;padding:10px 12px;border-bottom:1px solid var(--line2);background:#fbfcff;white-space:nowrap}
+table.v8400Resumen td{padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px}
+table.v8400Resumen td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.v8400Resumen .v8400Grupo td{background:#fbfcff}
+table.v8400Resumen .v8400Grupo small{color:var(--mut);font-weight:600}
+table.v8400Resumen tr.ealta td .v8400Bar i{background:#16a34a}
+table.v8400Resumen tr.esuficiente td .v8400Bar i{background:#2f6bff}
+table.v8400Resumen tr.eajustada td .v8400Bar i{background:#f39c12}
+table.v8400Resumen tr.elimitada td .v8400Bar i{background:#ef4d5a}
+table.v8400Resumen tr.einactivo td .v8400Bar i{background:#8b5cf6}
+table.v8400Resumen .v8400Sub td{font-size:12px;color:var(--ink2);padding-top:6px;padding-bottom:6px}
+/* Las filas de Core y Complemento llevan el color de su estado, mas claro:
+   antes iban en gris linea y contra el fondo de la barra no se veian. */
+table.v8400Resumen .v8400Sub td .v8400Bar i{opacity:.45}
+table.v8400Resumen .v8400Total td{font-weight:800;background:#f5f8ff;border-top:2px solid var(--line2)}
+.v8400Sangria{padding-left:16px;color:var(--mut)}
+table.v8400Resumen .v8400Bar{width:140px;margin:0}
+
+.v8400Filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.v8400Filtros input,.v8400Filtros select{font:inherit;font-size:13px;border:1px solid var(--line2);
+  background:#f7f9fd;border-radius:10px;padding:8px 11px;color:var(--ink);outline:none}
+.v8400Filtros input{min-width:0;flex:1 1 200px}
+.v8400Filtros input:focus,.v8400Filtros select:focus{border-color:var(--brand)}
+
+/* Sin alto fijo: la tabla crece y la pagina es la que baja, asi el detalle de
+   "Otras tiendas" se ve completo sin un segundo scroll dentro de la tabla. */
+/* Una sola barra de desplazamiento, la del navegador. El contenedor tiene un
+   alto maximo para que esa barra quede al final de la tabla visible y no haya
+   que bajar 200 filas para alcanzarla. */
+.v8400TablaWrap{overflow:auto;max-height:min(72vh,720px);border:1px solid var(--line);border-radius:12px}
+table.v8400Tabla{border-collapse:separate;border-spacing:0;width:100%;min-width:1100px}
+table.v8400Tabla th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);
+  text-align:left;padding:10px 12px;border-bottom:1px solid var(--line2);background:#fbfcff;
+  white-space:nowrap;position:sticky;top:0;z-index:3}
+table.v8400Tabla td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13px}
+table.v8400Tabla th.num,table.v8400Tabla td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.v8400Tabla tr.v8400Fila:hover td{background:#f7faff}
+table.v8400Tabla td.v8400ColProd{position:sticky;left:0;background:#fff;z-index:2;box-shadow:1px 0 0 var(--line)}
+/* El encabezado de Producto tiene que quedarse pegado en los dos ejes: la
+   regla general de th solo fija top, y al mover la tabla de lado el titulo se
+   iba con el resto mientras la columna del cuerpo se quedaba quieta. */
+/* Hay reglas viejas del legacy que le ponen z-index 12 a los thead; con el
+   mismo nivel, los demas encabezados pasaban por encima de este y la palabra
+   "Producto" quedaba tapada al correr la tabla. De ahi el !important. */
+#content table.v8400Tabla thead th.v8400ColProd,
+table.v8400Tabla thead th.v8400ColProd{position:sticky!important;left:0!important;top:0!important;
+  z-index:30!important;box-shadow:1px 0 0 var(--line2)}
+table.v8400Tabla tbody td.v8400ColProd{z-index:10}
+table.v8400Tabla tr.v8400Fila:hover td.v8400ColProd{background:#f7faff}
+.v8400Prod{display:flex;gap:11px;align-items:center;min-width:0}
+.v8400ProdTxt{min-width:0}
+.v8400ProdNom{font-weight:700;font-size:13px}
+.v8400ProdCod{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.v8400Tenue{color:var(--ink2);font-size:12px}
+.v8400Tipo{font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--ink2)}
+.v8400Nulo{color:var(--mut2)}
+.v8400Pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;
+  font-size:11.5px;font-weight:700;white-space:nowrap;background:#eef3ff;color:var(--brand2)}
+.v8400Pill.ealta{background:#e7f7ed;color:#16a34a}
+.v8400Pill.esuficiente{background:#e9f0ff;color:#2f6bff}
+.v8400Pill.eajustada{background:#fff5e6;color:#b4770a}
+.v8400Pill.elimitada{background:#ffecee;color:#ef4d5a}
+.v8400Pill.einactivo{background:#f1ebff;color:#8b5cf6}
+.v8400Cob{display:flex;align-items:center;gap:8px;min-width:110px}
+.v8400Cob .v8400Bar{flex:1;margin:0}
+.v8400Cob b{font-variant-numeric:tabular-nums}
+.v8400Mias{display:inline-block;min-width:36px;text-align:center;padding:5px 10px;border-radius:10px;
+  font-weight:800;background:#e7f7ed;color:#16a34a;font-variant-numeric:tabular-nums}
+.v8400Mias.cero{background:#ffecee;color:#ef4d5a}
+.v8400Expandir{appearance:none;border:none;background:none;font:inherit;font-size:12px;color:var(--mut);
+  padding:4px 8px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.v8400Expandir:hover{background:#eef3ff;color:var(--brand2)}
+.v8400Expandir:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.v8400Detalle td{background:#f9fbff;padding:0}
+/* El contenido del detalle se queda pegado a la izquierda y envuelve en varias
+   filas: las 22 tiendas se ven de una, sin arrastrar la tabla de lado. */
+.v8400DetalleCaja{position:sticky;left:0;padding:14px 16px;box-sizing:border-box}
+.v8400DetalleTit{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin-bottom:8px}
+.v8400Chips{display:flex;flex-wrap:wrap;gap:7px}
+.v8400Chips .v8400Chip{flex:0 1 auto;min-width:132px}
+.v8400Chip{display:flex;justify-content:space-between;gap:8px;border:1px solid #cdebd8;background:#e7f7ed;
+  color:#13662f;border-radius:9px;padding:6px 10px;font-size:11.5px}
+.v8400Chip b{font-variant-numeric:tabular-nums}
+.v8400Chip.cero{border-color:#f6d2d6;background:#ffecee;color:#9a3b43}
+.v8400Chip.mia{outline:2px solid var(--brand);outline-offset:-2px}
+.v8400Excel{appearance:none;border:1px solid var(--line2);background:#f7f9fd;font:inherit;font-weight:700;
+  font-size:12px;color:var(--brand2);padding:7px 13px;border-radius:10px;cursor:pointer;margin-left:10px}
+.v8400Excel:hover{background:#eef3ff;border-color:var(--brand)}
+.v8400Excel:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.v8400Vacio{text-align:center;color:var(--mut);padding:28px}
+.v8400Pie{display:flex;align-items:center;gap:12px;justify-content:center;margin-top:12px;
+  font-size:12px;color:var(--mut)}
+.v8400Pie button{appearance:none;border:1px solid var(--line2);background:#f7f9fd;font:inherit;
+  font-weight:700;font-size:12px;color:var(--brand2);padding:7px 14px;border-radius:10px;cursor:pointer}
+.v8400Pie button:hover{background:#eef3ff;border-color:var(--brand)}
+
+@media(max-width:700px){
+  .v8400TablaWrap{max-height:none}
+  table.v8400Tabla td.v8400ColProd,table.v8400Tabla th.v8400ColProd{position:static;box-shadow:none}
+}
+
+/* V86.420 · Can Sum / Can Min / presencia / existencia */
+.v8400ThSub{color:var(--mut2);font-weight:700;letter-spacing:.3px}

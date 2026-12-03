@@ -14871,3 +14871,640 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(instalar,2600)},{once:true});
   else setTimeout(instalar,2600);
 })();
+
+/* ==== llaveroV86400SuperDisponible ==== */
+/* V86.400 · Modulo "Disponibilidad Comercial" (antes "Super Disponible").
+   Muestra el portafolio de disponibilidad comercial del mes y, antes que nada,
+   como esta la tienda del usuario frente a el.
+
+   De donde sale cada dato:
+     - data/superdisponible.json  (se genera una vez al mes con
+       herramientas/superdisponible.py a partir del Excel de Disponibilidad
+       Comercial): estado de disponibilidad, transitos del mes y unidades por
+       tienda de TODO el portafolio.  El corte diario solo reporta lo exhibido
+       en piso, por eso las unidades se toman de aqui.
+     - llavero.json del dia: foto, nombre, categoria, linea, sublinea,
+       CORE/COMPLEMENTO (maestro P) y, por codigo, el disponible en CENDIS
+       (dispCendis) con sus ordenes de compra (ordenesCompra + fechaRecibido).
+   Si el archivo del mes no esta cargado el modulo no se anuncia en el menu. */
+(function(){
+  'use strict';
+  var DATOS=null,CARGANDO=null,FALLO=null;
+  var VISTA='consolidado',TOPE=200,mostrar=TOPE;
+  var filtro={q:'',estado:'',tipo:'',tenencia:''};
+  var ESTADO_CLASE={1:'alta',2:'suficiente',3:'ajustada',4:'limitada',5:'inactivo'};
+
+  function s(v){return v==null?'':String(v)}
+  function esc(v){return s(v).replace(/[&<>"]/g,function(c){
+    return c==='&'?'&amp;':c==='<'?'&lt;':c==='>'?'&gt;':'&quot;';})}
+  function n(v){var x=Number(v);return isFinite(x)?x:0}
+  function fInt(v){try{return n(v).toLocaleString('es-CO')}catch(_){return String(n(v))}}
+  function pct(v){return (Math.round(n(v)*10)/10).toFixed(1).replace('.0','')+'%'}
+
+  /* ---------- tienda en la que esta parado el usuario ---------- */
+  function tiendas(){try{return (typeof S!=='undefined'&&S)?S:{}}catch(_){return {}}}
+  function tiendaActual(){
+    var cur='';
+    try{cur=s(typeof CUR!=='undefined'?CUR:'')}catch(_){cur=''}
+    if(cur&&cur!=='__ALL__'&&tiendas()[cur])return cur;
+    if(DATOS){
+      for(var i=0;i<DATOS.tiendas.length;i++)if(tiendas()[DATOS.tiendas[i]])return DATOS.tiendas[i];
+    }
+    var k=Object.keys(tiendas());
+    return k.length?k[0]:'';
+  }
+  function nombreTienda(cod){
+    var t=tiendas()[cod];
+    return (t&&s(t.name))||s(cod);
+  }
+  function indiceTienda(cod){
+    if(!DATOS)return -1;
+    return DATOS.tiendas.indexOf(cod);
+  }
+  function unidades(fila,idx){return idx<0?0:n(fila.u[idx])}
+
+  /* ---------- maestro y corte del dia ---------- */
+  function maestro(cod){
+    try{return (typeof P!=='undefined'&&P&&P[cod])||null}catch(_){return null}
+  }
+  var cacheCorte=null,cacheTienda=null,cacheTiendaCod=null;
+  /* Can Min por tienda.  El corte diario lo trae en cada fila de inventario,
+     en el campo `presencia`: cuadra con la columna CAN MIN SUM de la hoja
+     Presencias del Excel en 13.945 de 13.952 posiciones, y las que no, son el
+     dia de diferencia entre el corte y el archivo.  Por eso no hace falta
+     mandarlo en el bloque del mes: se refresca solo todos los dias. */
+  function corteTienda(cod){
+    if(cacheTienda&&cacheTiendaCod===cod)return cacheTienda;
+    var m={},t=tiendas()[cod],inv=(t&&t.inventario)||[];
+    for(var i=0;i<inv.length;i++){
+      var c=s(inv[i].codigo);
+      if(c&&!m[c])m[c]={stock:n(inv[i].stock),canMin:n(inv[i].presencia)};
+    }
+    cacheTiendaCod=cod;cacheTienda=m;
+    return m;
+  }
+  function corte(){
+    /* dispCendis y las ordenes de compra son nacionales: el mismo codigo trae
+       el mismo valor en todas las tiendas, asi que basta el primero que
+       aparezca. */
+    if(cacheCorte)return cacheCorte;
+    var m={},St=tiendas();
+    Object.keys(St).forEach(function(sc){
+      var inv=(St[sc]&&St[sc].inventario)||[];
+      for(var i=0;i<inv.length;i++){
+        var c=s(inv[i].codigo);
+        if(c&&!m[c])m[c]={cendis:n(inv[i].dispCendis),oc:n(inv[i].ordenesCompra),fecha:s(inv[i].fechaRecibido)};
+      }
+    });
+    cacheCorte=m;
+    return m;
+  }
+  function limpiarCache(){cacheCorte=null;cacheTienda=null;cacheTiendaCod=null}
+
+  /* ---------- ficha completa de una fila ---------- */
+  function ficha(fila,idx){
+    var p=maestro(fila.c)||{},c=corte()[fila.c]||null;
+    var cendis=c?c.cendis:null,oc=c?c.oc:0;
+    var mias=unidades(fila,idx);
+    /* Can Sum son las unidades del portafolio del mes; Can Min, el minimo de
+       exhibicion que manda el corte de hoy.  Presencia y existencia son las
+       dos banderas que usa Comercial: presencia = tiene minimo asignado,
+       existencia = tiene al menos una unidad. */
+    var mi=corteTienda(tiendaActual())[fila.c]||null;
+    return {
+      cod:fila.c,
+      nombre:s(p.n)||fila.n||fila.c,
+      cat:s(p.cat)||fila.cat,
+      lin:s(p.lin)||fila.lin,
+      sub:s(p.sub)||fila.sub,
+      tipo:s(p.cc).toUpperCase()||fila.t,
+      estado:n(fila.e),
+      cendis:cendis,
+      oc:oc,
+      fechaOC:c?c.fecha:'',
+      dispMes:cendis==null?null:cendis+oc,
+      invMes:n(fila.inv),
+      trMes:n(fila.tr),
+      disMes:n(fila.dis),
+      mias:mias,
+      canMin:mi?mi.canMin:null,
+      canSum:mi?mi.stock:0,
+      cobertura:cobertura(fila)
+    };
+  }
+  function cobertura(fila){
+    var con=0;
+    for(var i=0;i<fila.u.length;i++)if(n(fila.u[i])>=1)con++;
+    return fila.u.length?con/fila.u.length*100:0;
+  }
+  function etiquetaEstado(e){
+    if(!DATOS)return '';
+    for(var i=0;i<DATOS.estados.length;i++)if(DATOS.estados[i].n===e)return DATOS.estados[i].t;
+    return 'Sin estado';
+  }
+  function accionEstado(e){
+    if(!DATOS)return '';
+    for(var i=0;i<DATOS.estados.length;i++)if(DATOS.estados[i].n===e)return DATOS.estados[i].a;
+    return '';
+  }
+
+  /* ---------- carga del bloque del mes ----------
+     Primero se busca dentro del propio llavero.json (bloque SD), que es donde
+     deberia venir cuando el cargue lo genera.  Si no esta, se intenta el
+     archivo suelto data/superdisponible.json, para poder probar el modulo sin
+     esperar a que el cargue cambie. */
+  var ESTADOS_BASE=[
+    {n:1,t:'Alta disponibilidad',a:'Impulsar'},
+    {n:2,t:'Disponibilidad suficiente',a:'Vender normal'},
+    {n:3,t:'Disponibilidad ajustada',a:'Vender sin impulsar'},
+    {n:4,t:'Disponibilidad limitada',a:'No impulsar'},
+    {n:5,t:'Inactivo con disponibilidad',a:'Agotar existencias'}
+  ];
+  function normalizarBloque(j){
+    if(!j||!j.rows||!j.rows.length||!j.tiendas||!j.tiendas.length)return null;
+    if(!j.estados||!j.estados.length)j.estados=ESTADOS_BASE;
+    if(!j.periodo)j.periodo='';
+    return j;
+  }
+  function delCargue(){
+    try{return normalizarBloque((typeof DB!=='undefined'&&DB)?DB.SD:null)}catch(_){return null}
+  }
+  function cargar(){
+    if(DATOS)return Promise.resolve(DATOS);
+    var enCargue=delCargue();
+    if(enCargue){DATOS=enCargue;FALLO=null;return Promise.resolve(DATOS)}
+    if(CARGANDO)return CARGANDO;
+    CARGANDO=fetch('data/superdisponible.json',{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return r.json();
+    }).then(function(j){
+      var b=normalizarBloque(j);
+      if(!b)throw new Error('archivo sin datos');
+      DATOS=b;FALLO=null;
+      return b;
+    }).catch(function(err){
+      FALLO=err&&err.message?err.message:String(err);
+      CARGANDO=null;
+      throw err;
+    });
+    return CARGANDO;
+  }
+
+  /* ---------- resumen de cobertura ---------- */
+  function contar(idx,prueba){
+    var tot=0,con=0,filas=DATOS.rows;
+    for(var i=0;i<filas.length;i++){
+      if(!prueba(filas[i]))continue;
+      tot++;
+      if(unidades(filas[i],idx)>=1)con++;
+    }
+    return {tot:tot,con:con,p:tot?con/tot*100:0};
+  }
+  function tipoDe(f){
+    /* Manda la clasificacion del maestro del Llavero. El Excel deja sin tipo
+       las sublineas que no estan en su hoja de equivalencias (obsequios,
+       muestras de colchon, modulos de sala, tendidos), y esos productos si
+       estan clasificados aca: contarlos como "sin clasificar" dejaba el
+       resumen peleado con lo que muestra la propia tabla. */
+    var p=maestro(f.c),t=s(p&&p.cc).toUpperCase()||s(f.t).toUpperCase();
+    return t==='CORE'?'CORE':(t==='COMPLEMENTO'?'COMPLEMENTO':'SIN CLASIFICAR');
+  }
+  function tarjetas(idx){
+    return DATOS.estados.map(function(e){
+      var c=contar(idx,function(f){return f.e===e.n;});
+      if(!c.tot)return '';
+      var core=contar(idx,function(f){return f.e===e.n&&tipoDe(f)==='CORE';});
+      var comp=contar(idx,function(f){return f.e===e.n&&tipoDe(f)==='COMPLEMENTO';});
+      return '<article class="v8400Card e'+ESTADO_CLASE[e.n]+'">'
+        +'<div class="v8400CardTop">'+e.n+'. '+esc(e.t)+'</div>'
+        +'<div class="v8400CardBig">'+pct(c.p)+'</div>'
+        +'<div class="v8400CardSub">'+fInt(c.con)+' de '+fInt(c.tot)+' códigos · '+esc(e.a)+'</div>'
+        +'<div class="v8400Bar"><i style="width:'+c.p.toFixed(1)+'%"></i></div>'
+        +'<div class="v8400CardMini"><span>Core <b>'+(core.tot?pct(core.p):'—')+'</b></span>'
+        +'<span>Complemento <b>'+(comp.tot?pct(comp.p):'—')+'</b></span></div></article>';
+    }).join('');
+  }
+  function tablaCobertura(idx){
+    function linea(nombre,c,clase){
+      return '<tr class="'+clase+'"><td>'+nombre+'</td>'
+        +'<td class="num">'+fInt(c.tot)+'</td>'
+        +'<td class="num">'+fInt(c.con)+'</td>'
+        +'<td class="num"><b>'+pct(c.p)+'</b></td>'
+        +'<td><div class="v8400Bar"><i style="width:'+c.p.toFixed(1)+'%"></i></div></td></tr>';
+    }
+    var h='<table class="v8400Resumen"><thead><tr><th>Estado de disponibilidad</th>'
+      +'<th class="num">Códigos</th><th class="num">Con unidades</th>'
+      +'<th class="num">% Cobertura</th><th>&nbsp;</th></tr></thead><tbody>';
+    DATOS.estados.forEach(function(e){
+      var c=contar(idx,function(f){return f.e===e.n;});
+      if(!c.tot)return;
+      h+=linea('<b>'+e.n+'. '+esc(e.t)+'</b> <small>'+esc(e.a)+'</small>',c,'v8400Grupo e'+ESTADO_CLASE[e.n]);
+      ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
+        var d=contar(idx,function(f){return f.e===e.n&&tipoDe(f)===tp;});
+        if(d.tot)h+=linea('<span class="v8400Sangria">'+esc(tp.charAt(0)+tp.slice(1).toLowerCase())+'</span>',d,'v8400Sub e'+ESTADO_CLASE[e.n]);
+      });
+    });
+    h+=linea('<b>Total general</b>',contar(idx,function(){return true;}),'v8400Total');
+    ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
+      var d=contar(idx,function(f){return tipoDe(f)===tp;});
+      if(d.tot)h+=linea('<span class="v8400Sangria">'+esc(tp.charAt(0)+tp.slice(1).toLowerCase())+'</span>',d,'v8400Sub');
+    });
+    return h+'</tbody></table>';
+  }
+
+  /* ---------- tabla del portafolio ---------- */
+  function normalizar(t){
+    return s(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  }
+  function filtradas(idx){
+    var q=normalizar(filtro.q).trim();
+    return DATOS.rows.filter(function(f){
+      if(filtro.estado&&String(f.e)!==filtro.estado)return false;
+      if(filtro.tipo&&tipoDe(f)!==filtro.tipo)return false;
+      var tiene=unidades(f,idx)>=1;
+      if(filtro.tenencia==='si'&&!tiene)return false;
+      if(filtro.tenencia==='no'&&tiene)return false;
+      if(q){
+        var p=maestro(f.c)||{};
+        if(normalizar(f.c+' '+f.n+' '+s(p.n)).indexOf(q)<0)return false;
+      }
+      return true;
+    });
+  }
+  function imagen(cod){
+    try{return typeof imageThumb==='function'?imageThumb(cod,'sm'):''}catch(_){return ''}
+  }
+  function filaHtml(f,idx){
+    var d=ficha(f,idx);
+    return '<tr class="v8400Fila" data-sd-code="'+esc(d.cod)+'">'
+      +'<td class="v8400ColProd"><div class="v8400Prod">'+imagen(d.cod)
+      +'<div class="v8400ProdTxt"><div class="v8400ProdNom">'+esc(d.nombre)+'</div>'
+      +'<div class="v8400ProdCod">'+esc(d.cod)+'</div></div></div></td>'
+      +'<td>'+esc(d.cat)+'</td>'
+      +'<td class="v8400Tenue">'+esc(d.lin)+'</td>'
+      +'<td class="v8400Tenue">'+esc(d.sub)+'</td>'
+      +'<td><span class="v8400Tipo">'+esc(d.tipo)+'</span></td>'
+      +'<td><span class="v8400Pill e'+ESTADO_CLASE[d.estado]+'">'+d.estado+'. '+esc(etiquetaEstado(d.estado))+'</span></td>'
+      +'<td class="num">'+(d.cendis==null?'<span class="v8400Nulo">—</span>':fInt(d.cendis))+'</td>'
+      +'<td class="num">'+(d.oc?fInt(d.oc)+(d.fechaOC?'<div class="v8400ProdCod">llega '+esc(d.fechaOC)+'</div>':''):'<span class="v8400Nulo">—</span>')+'</td>'
+      +'<td class="num"><b>'+(d.dispMes==null?'<span class="v8400Nulo">—</span>':fInt(d.dispMes))+'</b></td>'
+      +'<td><div class="v8400Cob"><div class="v8400Bar"><i style="width:'+d.cobertura.toFixed(1)+'%"></i></div><b>'+Math.round(d.cobertura)+'%</b></div></td>'
+      +'<td class="num"><span class="v8400Mias'+(d.mias?'':' cero')+'">'+fInt(d.mias)+'</span></td>'
+      +'<td class="num">'+(d.canMin==null?'<span class="v8400Nulo">—</span>'
+          :'<span class="v8400Mias'+(d.canMin?'':' cero')+'">'+fInt(d.canMin)+'</span>')+'</td>'
+      +'<td class="num"><span class="v8400Mias'+(d.canSum?'':' cero')+'">'+fInt(d.canSum)+'</span></td>'
+      +'<td><button class="v8400Expandir" type="button" aria-expanded="false">Otras tiendas ▸</button></td></tr>';
+  }
+  function pintarTabla(){
+    var cuerpo=document.getElementById('v8400Cuerpo');
+    if(!cuerpo||!DATOS)return;
+    var cod=tiendaActual(),idx=indiceTienda(cod),filas=filtradas(idx);
+    var vis=filas.slice(0,mostrar);
+    cuerpo.innerHTML=vis.length
+      ? vis.map(function(f){return filaHtml(f,idx)}).join('')
+      : '<tr><td colspan="14" class="v8400Vacio">Ningún producto con esos filtros.</td></tr>';
+    var pie=document.getElementById('v8400Pie');
+    if(pie)pie.innerHTML=filas.length>vis.length
+      ? '<span>Mostrando '+fInt(vis.length)+' de '+fInt(filas.length)+' productos</span><button type="button" id="v8400Mas">Mostrar más</button>'
+      : (filas.length?'<span>'+fInt(filas.length)+' productos</span>':'');
+    var cuenta=document.getElementById('v8400Cuenta');
+    if(cuenta)cuenta.textContent=fInt(filas.length)+' de '+fInt(DATOS.rows.length)+' códigos';
+  }
+  function pintarCobertura(){
+    if(!DATOS)return;
+    var cod=tiendaActual(),idx=indiceTienda(cod);
+    var t=document.getElementById('v8400Tarjetas');if(t)t.innerHTML=tarjetas(idx);
+    var r=document.getElementById('v8400TablaCob');if(r)r.innerHTML=tablaCobertura(idx);
+    Array.prototype.forEach.call(document.querySelectorAll('.v8400NombreTienda'),function(x){
+      x.textContent=nombreTienda(cod);
+    });
+  }
+
+  /* ---------- exportar a Excel ----------
+     Mismo formato del archivo de Disponibilidad Comercial que usa Comercial,
+     con las cifras del corte de hoy: CENDIS, ordenes de compra y el disponible
+     recalculado.  Baja lo que este filtrado en pantalla. */
+  function nombreArchivo(){
+    var fecha='';
+    try{fecha=s(DB&&DB.meta&&DB.meta.fecha)}catch(_){}
+    var t=nombreTienda(tiendaActual()).replace(/[^A-Za-z0-9_-]+/g,'_');
+    return 'Disponibilidad_Comercial_'+t+'_'+(fecha||DATOS.periodo)+'.xlsx';
+  }
+  function hojaPortafolio(){
+    var idx=indiceTienda(tiendaActual()),filas=filtradas(idx);
+    var cabecera=['CATEGORIA','LINEA','SUBLINEA','TIPO','Codigo','nombre',
+      'Estado Disponibilidad','Inventario hoy COL (und)','En orden de compra (und)',
+      'Fecha de llegada','Disponible (und)','%Cobertura Tiendas']
+      .concat(DATOS.tiendas.map(nombreTienda))
+      .concat([nombreTienda(tiendaActual())+' (Unidades)',
+               'Presencia (Can Min)','Existencia (Can Sum)']);
+    var cuerpo=filas.map(function(f){
+      var d=ficha(f,idx);
+      return [d.cat,d.lin,d.sub,d.tipo,d.cod,d.nombre,
+        d.estado+'. '+etiquetaEstado(d.estado)+' – '+accionEstado(d.estado),
+        d.cendis==null?'':d.cendis, d.oc, d.fechaOC,
+        d.dispMes==null?'':d.dispMes,
+        Math.round(d.cobertura)/100
+      ].concat(f.u.map(function(u){return n(u)}))
+       .concat([d.mias,d.canMin==null?'':d.canMin,d.canSum]);
+    });
+    return [cabecera].concat(cuerpo);
+  }
+  function hojaResumen(){
+    var idx=indiceTienda(tiendaActual());
+    var datos=[['Resumen de cobertura · '+nombreTienda(tiendaActual())],
+      ['Cobertura = códigos con al menos una unidad en la tienda'],[],
+      ['Estado / Tipo','Códigos','Con unidades','% Cobertura']];
+    function linea(nom,c){datos.push([nom,c.tot,c.con,c.tot?c.con/c.tot:0])}
+    DATOS.estados.forEach(function(e){
+      var c=contar(idx,function(f){return f.e===e.n});
+      if(!c.tot)return;
+      linea(e.n+'. '+e.t+' – '+e.a,c);
+      ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
+        var d=contar(idx,function(f){return f.e===e.n&&tipoDe(f)===tp});
+        if(d.tot)linea('   '+tp.charAt(0)+tp.slice(1).toLowerCase(),d);
+      });
+    });
+    linea('Total general',contar(idx,function(){return true}));
+    ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
+      var d=contar(idx,function(f){return tipoDe(f)===tp});
+      if(d.tot)linea('   '+tp.charAt(0)+tp.slice(1).toLowerCase(),d);
+    });
+    return datos;
+  }
+  function exportar(){
+    if(!DATOS)return;
+    var portafolio=hojaPortafolio();
+    if(portafolio.length<2){
+      if(typeof toast==='function')toast('No hay productos para exportar con esos filtros.','err');
+      return;
+    }
+    if(!window.XLSX||!XLSX.utils||!XLSX.writeFile){
+      if(typeof toast==='function')toast('El componente de Excel aún no termina de cargar. Intenta de nuevo en unos segundos.','err');
+      return;
+    }
+    var wb=XLSX.utils.book_new();
+    var ws=XLSX.utils.aoa_to_sheet(portafolio);
+    ws['!cols']=[{wch:16},{wch:20},{wch:20},{wch:13},{wch:12},{wch:44},{wch:34},
+                 {wch:17},{wch:17},{wch:13},{wch:14},{wch:14}]
+      .concat(DATOS.tiendas.map(function(){return {wch:13}}))
+      .concat([{wch:17},{wch:18},{wch:19}]);
+    ws['!freeze']={xSplit:6,ySplit:1};
+    /* La cobertura va como porcentaje de verdad, no como texto. */
+    for(var i=2;i<=portafolio.length;i++){
+      var celda=ws['L'+i];
+      if(celda&&typeof celda.v==='number')celda.z='0%';
+    }
+    XLSX.utils.book_append_sheet(wb,ws,'Consolidado');
+    var wr=XLSX.utils.aoa_to_sheet(hojaResumen());
+    wr['!cols']=[{wch:44},{wch:11},{wch:14},{wch:13}];
+    XLSX.utils.book_append_sheet(wb,wr,'Resumen Cobertura');
+    XLSX.writeFile(wb,nombreArchivo());
+    if(typeof toast==='function')toast('Excel generado con '+(portafolio.length-1)+' productos.','ok');
+  }
+
+  /* ---------- detalle por tienda ---------- */
+  function abrirDetalle(tr){
+    var cod=s(tr.getAttribute('data-sd-code')),boton=tr.querySelector('.v8400Expandir');
+    var sig=tr.nextElementSibling;
+    if(sig&&sig.classList.contains('v8400Detalle')){
+      sig.parentNode.removeChild(sig);
+      if(boton){boton.textContent='Otras tiendas ▸';boton.setAttribute('aria-expanded','false');}
+      return;
+    }
+    var fila=null;
+    for(var i=0;i<DATOS.rows.length;i++)if(DATOS.rows[i].c===cod){fila=DATOS.rows[i];break}
+    if(!fila)return;
+    var mia=tiendaActual();
+    var lista=DATOS.tiendas.map(function(t,i){
+      return {cod:t,nom:nombreTienda(t),u:n(fila.u[i])};
+    }).sort(function(a,b){
+      if(a.cod===mia)return -1;
+      if(b.cod===mia)return 1;
+      return b.u-a.u;
+    });
+    var chips=lista.map(function(x){
+      return '<div class="v8400Chip'+(x.u?'':' cero')+(x.cod===mia?' mia':'')+'">'
+        +'<span>'+esc(x.nom)+'</span><b>'+fInt(x.u)+'</b></div>';
+    }).join('');
+    var det=document.createElement('tr');
+    det.className='v8400Detalle';
+    det.innerHTML='<td colspan="14"><div class="v8400DetalleCaja">'
+      +'<div class="v8400DetalleTit">Unidades por tienda · '+esc(cod)+'</div>'
+      +'<div class="v8400Chips">'+chips+'</div></div></td>';
+    if(tr.parentNode)tr.parentNode.insertBefore(det,tr.nextSibling);
+    ajustarDetalles();
+    if(boton){boton.textContent='Otras tiendas ▾';boton.setAttribute('aria-expanded','true');}
+  }
+
+  /* El bloque de tiendas se queda quieto mientras la tabla se mueve de lado.
+     Para que no se corra hay que darle exactamente el ancho visible de la
+     tabla: asi le queda margen de sobra para sostenerse pegado al borde
+     izquierdo durante todo el recorrido horizontal. */
+  function ajustarDetalles(){
+    var wrap=document.querySelector('.v8400TablaWrap');
+    if(!wrap)return;
+    /* Se descuentan unos pixeles para que el recorrido que puede sostener la
+       caja sea mayor que el que la tabla alcanza a desplazarse; si quedan
+       iguales, al llegar al tope se corre un poco. */
+    var ancho=Math.max(240,wrap.clientWidth-26);
+    Array.prototype.forEach.call(document.querySelectorAll('.v8400DetalleCaja'),function(caja){
+      caja.style.width=ancho+'px';
+    });
+  }
+  window.addEventListener('resize',function(){if(activo())ajustarDetalles()});
+
+  /* ---------- vista ---------- */
+  function cabecera(){
+    var cod=tiendaActual();
+    return '<div class="card v8400Card0"><div class="chead">'
+      +'<div class="cnum n1">★</div><div><div class="tt">Disponibilidad Comercial</div>'
+      +'<div class="ds">Periodo '+esc(DATOS.periodo)
+      +' · '+fInt(DATOS.rows.length)+' códigos · tienda <b class="v8400NombreTienda">'+esc(nombreTienda(cod))+'</b></div></div></div>'
+      +'<div class="cbody"><div class="v8400Tabs" role="tablist">'
+      +'<button class="v8400Tab'+(VISTA==='consolidado'?' on':'')+'" type="button" role="tab" data-sd-vista="consolidado">Consolidado</button>'
+      +'<button class="v8400Tab'+(VISTA==='cobertura'?' on':'')+'" type="button" role="tab" data-sd-vista="cobertura">Cobertura de mi tienda</button>'
+      +'</div></div></div>';
+  }
+  function panelCobertura(){
+    return '<div class="card v8400Panel" id="v8400PanelCob"'+(VISTA==='cobertura'?'':' hidden')+'>'
+      +'<div class="chead"><div><div class="tt">Cobertura de <span class="v8400NombreTienda"></span></div>'
+      +'<div class="ds">Porcentaje de códigos de cada estado con al menos una unidad en la tienda</div></div></div>'
+      +'<div class="cbody"><div class="v8400Tarjetas" id="v8400Tarjetas"></div>'
+      +'<div class="v8400ResumenWrap" id="v8400TablaCob"></div></div></div>';
+  }
+  function panelConsolidado(){
+    var ops=DATOS.estados.map(function(e){
+      return '<option value="'+e.n+'">'+e.n+'. '+esc(e.t)+'</option>';
+    }).join('');
+    return '<div class="card v8400Panel" id="v8400PanelCons"'+(VISTA==='consolidado'?'':' hidden')+'>'
+      +'<div class="chead"><div><div class="tt">Portafolio del periodo</div>'
+      +'<div class="ds">Disponible del mes = CENDIS de hoy más lo que está en orden de compra</div></div>'
+      +'<div class="rt"><span id="v8400Cuenta"></span>'
+      +'<button class="v8400Excel" type="button" id="v8400Excel" title="Descargar en Excel con la información del corte de hoy">⬇ Excel</button></div></div>'
+      +'<div class="cbody"><div class="v8400Filtros">'
+      +'<input id="v8400Q" type="search" placeholder="Buscar código o producto…" aria-label="Buscar">'
+      +'<select id="v8400FEstado" aria-label="Estado de disponibilidad"><option value="">Todos los estados</option>'+ops+'</select>'
+      +'<select id="v8400FTipo" aria-label="Tipo"><option value="">Core y complemento</option><option value="CORE">Core</option><option value="COMPLEMENTO">Complemento</option></select>'
+      +'<select id="v8400FTen" aria-label="Tenencia"><option value="">Todo el portafolio</option><option value="si">Solo lo que tengo</option><option value="no">Lo que no tengo</option></select>'
+      +'</div>'
+      +'<div class="v8400TablaWrap"><table class="v8400Tabla"><thead><tr>'
+      +'<th class="v8400ColProd">Producto</th><th>Categoría</th><th>Línea</th><th>Sublínea</th>'
+      +'<th>Tipo</th><th>Estado disponibilidad</th><th class="num">CENDIS hoy</th>'
+      +'<th class="num">En OC</th><th class="num">Disp. mes</th><th>Cobertura tiendas</th>'
+      +'<th class="num"><span class="v8400NombreTienda"></span> (Unidades)</th>'
+      +'<th class="num">Presencia <span class="v8400ThSub">(Can Min)</span></th>'
+      +'<th class="num">Existencia <span class="v8400ThSub">(Can Sum)</span></th><th></th>'
+      +'</tr></thead><tbody id="v8400Cuerpo"></tbody></table></div>'
+      +'<div class="v8400Pie" id="v8400Pie"></div></div></div>';
+  }
+  function render(){
+    var c=document.getElementById('content');
+    if(!c)return;
+    if(!DATOS){
+      c.innerHTML='<div class="card"><div class="chead"><div class="cnum n2">!</div><div>'
+        +'<div class="tt">Disponibilidad Comercial</div><div class="ds">'
+        +(FALLO?'No fue posible leer data/superdisponible.json ('+esc(FALLO)+').'
+               :'Cargando la disponibilidad del mes…')+'</div></div></div></div>';
+      return;
+    }
+    c.innerHTML=cabecera()+panelCobertura()+panelConsolidado();
+    pintarCobertura();
+    mostrar=TOPE;
+    pintarTabla();
+    enlazar();
+  }
+  function cambiarVista(v){
+    VISTA=v;
+    var cob=document.getElementById('v8400PanelCob'),cons=document.getElementById('v8400PanelCons');
+    if(cob)cob.hidden=v!=='cobertura';
+    if(cons)cons.hidden=v!=='consolidado';
+    Array.prototype.forEach.call(document.querySelectorAll('.v8400Tab'),function(b){
+      b.classList.toggle('on',b.getAttribute('data-sd-vista')===v);
+    });
+  }
+  function enlazar(){
+    var cont=document.getElementById('content');
+    if(!cont||cont.__v8400)return;
+    cont.addEventListener('click',function(ev){
+      if(!activo())return;
+      var tab=ev.target.closest?ev.target.closest('.v8400Tab'):null;
+      if(tab){cambiarVista(s(tab.getAttribute('data-sd-vista')));return}
+      var mas=ev.target.closest?ev.target.closest('#v8400Mas'):null;
+      if(mas){mostrar+=TOPE;pintarTabla();return}
+      var xls=ev.target.closest?ev.target.closest('#v8400Excel'):null;
+      if(xls){exportar();return}
+      var exp=ev.target.closest?ev.target.closest('.v8400Expandir'):null;
+      if(exp){var tr=exp.closest('tr');if(tr)abrirDetalle(tr);return}
+    });
+    cont.addEventListener('input',function(ev){
+      if(!activo())return;
+      var id=ev.target&&ev.target.id;
+      if(id==='v8400Q')filtro.q=ev.target.value;
+      else if(id==='v8400FEstado')filtro.estado=ev.target.value;
+      else if(id==='v8400FTipo')filtro.tipo=ev.target.value;
+      else if(id==='v8400FTen')filtro.tenencia=ev.target.value;
+      else return;
+      mostrar=TOPE;
+      pintarTabla();
+    });
+    cont.addEventListener('change',function(ev){
+      if(!activo())return;
+      var id=ev.target&&ev.target.id;
+      if(id==='v8400FEstado'||id==='v8400FTipo'||id==='v8400FTen'){
+        filtro[id==='v8400FEstado'?'estado':id==='v8400FTipo'?'tipo':'tenencia']=ev.target.value;
+        mostrar=TOPE;pintarTabla();
+      }
+    });
+    cont.__v8400=true;
+  }
+  function activo(){
+    try{return (typeof VIEW!=='undefined'&&VIEW==='superdisponible')}catch(_){return false}
+  }
+
+  /* ---------- menu lateral ---------- */
+  function agregarMenu(){
+    var nav=document.getElementById('nav');
+    if(!nav||nav.querySelector('a[data-v="superdisponible"]'))return;
+    var ancla=nav.querySelector('a[data-v="markdown"]');
+    var a=document.createElement('a');
+    a.setAttribute('data-v','superdisponible');
+    a.innerHTML='<span class="ic">★</span> Disponibilidad Comercial';
+    a.title='Disponibilidad Comercial';
+    if(ancla&&ancla.parentNode)ancla.parentNode.insertBefore(a,ancla.nextSibling);
+    else nav.appendChild(a);
+    a.addEventListener('click',function(){
+      try{if(typeof isAuthenticated==='function'&&!isAuthenticated()){
+        if(typeof openLeaderModal==='function')openLeaderModal(true);
+        return;
+      }}catch(_){}
+      try{if(typeof setActiveNav==='function')setActiveNav('superdisponible')}catch(_){}
+      try{window.setView('superdisponible')}catch(_){}
+      var side=document.getElementById('side');
+      if(side)side.classList.remove('open');
+    });
+  }
+
+  /* ---------- enganche a setView ---------- */
+  function engancharSetView(){
+    if(typeof window.setView!=='function'||window.setView.__v8400)return;
+    var orig=window.setView;
+    var envuelto=function(v){
+      if(v==='superdisponible'){
+        try{if(typeof isAuthenticated==='function'&&!isAuthenticated())return}catch(_){}
+        try{VIEW='superdisponible'}catch(_){}
+        try{window.VIEW='superdisponible'}catch(_){}
+        try{document.body.dataset.v8620View='superdisponible'}catch(_){}
+        limpiarCache();
+        if(DATOS){render();return}
+        render();
+        cargar().then(function(){if(activo())render()},
+                      function(){if(activo())render()});
+        return;
+      }
+      return orig.apply(this,arguments);
+    };
+    envuelto.__v8400=true;
+    window.setView=envuelto;
+    try{setView=envuelto}catch(_){}
+  }
+
+  /* El selector de tienda y el cambio de alcance no pasan siempre por setView,
+     asi que se vuelve a pintar cuando cambia la tienda estando en el modulo. */
+  var ultimaTienda='';
+  function vigilar(){
+    engancharSetView();
+    agregarMenu();
+    if(!activo())return;
+    var cod=tiendaActual();
+    if(cod!==ultimaTienda){
+      ultimaTienda=cod;
+      limpiarCache();
+      if(DATOS){pintarCobertura();mostrar=TOPE;pintarTabla();}
+    }
+  }
+
+  function instalar(){
+    if(typeof S==='undefined'||typeof window.setView!=='function'){
+      setTimeout(instalar,300);
+      return;
+    }
+    /* El modulo solo aparece si el archivo del mes esta publicado. */
+    cargar().then(function(){
+      engancharSetView();
+      agregarMenu();
+      setInterval(vigilar,900);
+      console.info('LLAVERO V86.400 · Súper Disponible · periodo '+DATOS.periodo+' · '+DATOS.rows.length+' códigos');
+    },function(){
+      console.info('LLAVERO V86.400 · Súper Disponible sin datos (data/superdisponible.json): el módulo no se muestra.');
+    });
+  }
+  window.LlaveroDisponibilidadComercial=window.LlaveroSuperDisponible={
+    datos:function(){return DATOS},
+    excel:exportar,
+    recargar:function(){DATOS=null;CARGANDO=null;limpiarCache();return cargar()},
+    abrir:function(){try{window.setView('superdisponible')}catch(_){}}
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(instalar,2800)},{once:true});
+  else setTimeout(instalar,2800);
+})();
