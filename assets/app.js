@@ -14896,15 +14896,15 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
      cargue cruzando la cantidad disponible en CENDIS con los dias de
      inventario, y llegan en P[codigo].dispEstado. Antes venian de un Excel
      que se armaba una vez al mes y quedaba desfasado a los pocos dias.
-     El texto de la derecha describe la situacion; la accion comercial de
-     cada etiqueta no se definio en la reunion. */
+     Los nombres son los del tablero de la reunion, sin agregarles nada: la
+     accion comercial de cada etiqueta no se definio alli. */
   var ESTADOS_DISP=[
-    {k:'SUPER DISPONIBLE',t:'S\u00faper disponible',c:'super',a:'Mucho y alcanza para rato'},
-    {k:'ALTA',t:'Alta',c:'alta',a:'Hay disponible'},
-    {k:'MEDIA',t:'Media',c:'media',a:'Disponible ajustado'},
-    {k:'BAJA',t:'Baja',c:'baja',a:'Queda poco'},
-    {k:'EN TRANSITO',t:'En tr\u00e1nsito',c:'transito',a:'No hay, pero viene en camino'},
-    {k:'AGOTADO',t:'Agotado',c:'agotado',a:'No hay ni viene'}
+    {k:'SUPER DISPONIBLE',t:'S\u00faper disponible',c:'super',a:''},
+    {k:'ALTA',t:'Dispo alta',c:'alta',a:''},
+    {k:'MEDIA',t:'Dispo media',c:'media',a:''},
+    {k:'BAJA',t:'Baja',c:'baja',a:''},
+    {k:'EN TRANSITO',t:'En tr\u00e1nsito',c:'transito',a:''},
+    {k:'AGOTADO',t:'Agotado',c:'agotado',a:''}
   ];
 
   function s(v){return v==null?'':String(v)}
@@ -15167,7 +15167,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     ESTADOS_DISP.forEach(function(e){
       var c=contar(idx,function(f){return estadoDe(f)===e.k;});
       if(!c.tot)return;
-      h+=linea('<b>'+esc(e.t)+'</b> <small>'+esc(e.a)+'</small>',c,'v8400Grupo e'+e.c);
+      h+=linea('<b>'+esc(e.t)+'</b>'+(e.a?' <small>'+esc(e.a)+'</small>':''),c,'v8400Grupo e'+e.c);
       ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
         var d=contar(idx,function(f){return estadoDe(f)===e.k&&tipoDe(f)===tp;});
         if(d.tot)h+=linea('<span class="v8400Sangria">'+esc(tp.charAt(0)+tp.slice(1).toLowerCase())+'</span>',d,'v8400Sub e'+e.c);
@@ -15258,7 +15258,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<td class="v8400Tenue">'+esc(d.lin)+'</td>'
       +'<td class="v8400Tenue">'+esc(d.sub)+'</td>'
       +'<td><span class="v8400Tipo">'+esc(d.tipo)+'</span></td>'
-      +'<td><span class="v8400Pill e'+infoEstado(d.estado).c+'" title="'+esc(accionEstado(d.estado))+'">'+esc(etiquetaEstado(d.estado))+'</span></td>'
+      +'<td><span class="v8400Pill e'+infoEstado(d.estado).c+'">'+esc(etiquetaEstado(d.estado))+'</span></td>'
       +'<td class="num"'+(d.delMes?' title="Del archivo del mes: ninguna tienda tiene el producto, asi que el corte de hoy no lo reporta."':'')+'>'
       +(d.cendis==null?'<span class="v8400Nulo">—</span>'
         :fInt(d.cendis)+(d.delMes?'<div class="v8400ProdCod">del mes</div>':''))+'</td>'
@@ -15336,7 +15336,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     ESTADOS_DISP.forEach(function(e){
       var c=contar(idx,function(f){return estadoDe(f)===e.k});
       if(!c.tot)return;
-      linea(e.t+' – '+e.a,c);
+      linea(e.a?e.t+' – '+e.a:e.t,c);
       ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
         var d=contar(idx,function(f){return estadoDe(f)===e.k&&tipoDe(f)===tp});
         if(d.tot)linea('   '+tp.charAt(0)+tp.slice(1).toLowerCase(),d);
