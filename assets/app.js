@@ -15240,14 +15240,6 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   function imagen(cod){
     try{return typeof imageThumb==='function'?imageThumb(cod,'sm'):''}catch(_){return ''}
   }
-  /* Hay productos que casi no se venden y su cobertura en dias se dispara a
-     cifras sin sentido (89.970 dias). Por encima del ano no aporta leerlas. */
-  function diasInv(v){
-    if(v==null||!isFinite(v))return '<span class="v8400Nulo">—</span>';
-    var x=Math.round(v);
-    if(x<=0)return '<span class="v8400Nulo">0</span>';
-    return x>365?'+365':fInt(x);
-  }
   function filaHtml(f,idx){
     var d=ficha(f,idx);
     return '<tr class="v8400Fila" data-sd-code="'+esc(d.cod)+'">'
@@ -15263,7 +15255,6 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +(d.cendis==null?'<span class="v8400Nulo">—</span>'
         :fInt(d.cendis)+(d.delMes?'<div class="v8400ProdCod">del mes</div>':''))+'</td>'
       +'<td class="num">'+(d.oc?fInt(d.oc)+(d.fechaOC?'<div class="v8400ProdCod">llega '+esc(d.fechaOC)+'</div>':''):'<span class="v8400Nulo">—</span>')+'</td>'
-      +'<td class="num">'+diasInv(d.doi)+'</td>'
       +'<td><div class="v8400Cob"><div class="v8400Bar"><i style="width:'+d.cobertura.toFixed(1)+'%"></i></div><b>'+Math.round(d.cobertura)+'%</b></div></td>'
       +'<td class="num"><span class="v8400Mias'+(d.mias?'':' cero')+'">'+fInt(d.mias)+'</span></td>'
       +'<td class="num">'+(d.canMin==null?'<span class="v8400Nulo">—</span>'
@@ -15278,7 +15269,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var vis=filas.slice(0,mostrar);
     cuerpo.innerHTML=vis.length
       ? vis.map(function(f){return filaHtml(f,idx)}).join('')
-      : '<tr><td colspan="14" class="v8400Vacio">Ningún producto con esos filtros.</td></tr>';
+      : '<tr><td colspan="13" class="v8400Vacio">Ningún producto con esos filtros.</td></tr>';
     var pie=document.getElementById('v8400Pie');
     if(pie)pie.innerHTML=filas.length>vis.length
       ? '<span>Mostrando '+fInt(vis.length)+' de '+fInt(filas.length)+' productos</span><button type="button" id="v8400Mas">Mostrar más</button>'
@@ -15310,7 +15301,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var idx=indiceTienda(tiendaActual()),filas=filtradas(idx);
     var cabecera=['CATEGORIA','LINEA','SUBLINEA','TIPO','Codigo','nombre',
       'Estado Disponibilidad','Inventario hoy COL (und)','En orden de compra (und)',
-      'Fecha de llegada','Dias de inventario','%Cobertura Tiendas']
+      'Fecha de llegada','%Cobertura Tiendas']
       .concat(DATOS.tiendas.map(nombreTienda))
       .concat([nombreTienda(tiendaActual())+' (Unidades)',
                'Presencia (Can Min)','Existencia (Can Sum)']);
@@ -15319,7 +15310,6 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       return [d.cat,d.lin,d.sub,d.tipo,d.cod,d.nombre,
         etiquetaEstado(d.estado),
         d.cendis==null?'':d.cendis, d.oc, d.fechaOC,
-        d.doi==null?'':Math.round(d.doi),
         Math.round(d.cobertura)/100
       ].concat(f.u.map(function(u){return n(u)}))
        .concat([d.mias,d.canMin==null?'':d.canMin,d.canSum]);
@@ -15363,13 +15353,13 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var wb=XLSX.utils.book_new();
     var ws=XLSX.utils.aoa_to_sheet(portafolio);
     ws['!cols']=[{wch:16},{wch:20},{wch:20},{wch:13},{wch:12},{wch:44},{wch:34},
-                 {wch:17},{wch:17},{wch:13},{wch:14},{wch:14}]
+                 {wch:17},{wch:17},{wch:13},{wch:14}]
       .concat(DATOS.tiendas.map(function(){return {wch:13}}))
       .concat([{wch:17},{wch:18},{wch:19}]);
     ws['!freeze']={xSplit:6,ySplit:1};
     /* La cobertura va como porcentaje de verdad, no como texto. */
     for(var i=2;i<=portafolio.length;i++){
-      var celda=ws['L'+i];
+      var celda=ws['K'+i];
       if(celda&&typeof celda.v==='number')celda.z='0%';
     }
     XLSX.utils.book_append_sheet(wb,ws,'Consolidado');
@@ -15406,7 +15396,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     }).join('');
     var det=document.createElement('tr');
     det.className='v8400Detalle';
-    det.innerHTML='<td colspan="14"><div class="v8400DetalleCaja">'
+    det.innerHTML='<td colspan="13"><div class="v8400DetalleCaja">'
       +'<div class="v8400DetalleTit">Unidades por tienda · '+esc(cod)+'</div>'
       +'<div class="v8400Chips">'+chips+'</div></div></td>';
     if(tr.parentNode)tr.parentNode.insertBefore(det,tr.nextSibling);
@@ -15472,7 +15462,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<div class="v8400TablaWrap"><table class="v8400Tabla"><thead><tr>'
       +'<th class="v8400ColProd">Producto</th><th>Categoría</th><th>Línea</th><th>Sublínea</th>'
       +'<th>Tipo</th><th>Estado disponibilidad</th><th class="num">CENDIS hoy</th>'
-      +'<th class="num">En OC</th><th class="num">D\u00edas inv.</th><th>Cobertura tiendas</th>'
+      +'<th class="num">En OC</th><th>Cobertura tiendas</th>'
       +'<th class="num"><span class="v8400NombreTienda"></span> (Unidades)</th>'
       +'<th class="num">Presencia <span class="v8400ThSub">(Can Min)</span></th>'
       +'<th class="num">Existencia <span class="v8400ThSub">(Can Sum)</span></th><th></th>'
