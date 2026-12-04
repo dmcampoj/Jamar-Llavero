@@ -14892,7 +14892,20 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   var DATOS=null,CARGANDO=null,FALLO=null;
   var VISTA='consolidado',TOPE=200,mostrar=TOPE;
   var filtro={q:'',estado:'',tipo:'',tenencia:'',cat:'',lin:'',sub:''};
-  var ESTADO_CLASE={1:'alta',2:'suficiente',3:'ajustada',4:'limitada',5:'inactivo'};
+  /* Etiquetas acordadas con Abastecimiento el 04/12/2026. Las calcula el
+     cargue cruzando la cantidad disponible en CENDIS con los dias de
+     inventario, y llegan en P[codigo].dispEstado. Antes venian de un Excel
+     que se armaba una vez al mes y quedaba desfasado a los pocos dias.
+     El texto de la derecha describe la situacion; la accion comercial de
+     cada etiqueta no se definio en la reunion. */
+  var ESTADOS_DISP=[
+    {k:'SUPER DISPONIBLE',t:'S\u00faper disponible',c:'super',a:'Mucho y alcanza para rato'},
+    {k:'ALTA',t:'Alta',c:'alta',a:'Hay disponible'},
+    {k:'MEDIA',t:'Media',c:'media',a:'Disponible ajustado'},
+    {k:'BAJA',t:'Baja',c:'baja',a:'Queda poco'},
+    {k:'EN TRANSITO',t:'En tr\u00e1nsito',c:'transito',a:'No hay, pero viene en camino'},
+    {k:'AGOTADO',t:'Agotado',c:'agotado',a:'No hay ni viene'}
+  ];
 
   function s(v){return v==null?'':String(v)}
   function esc(v){return s(v).replace(/[&<>"]/g,function(c){
@@ -15015,7 +15028,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       lin:s(p.lin)||fila.lin,
       sub:s(p.sub)||fila.sub,
       tipo:s(p.cc).toUpperCase()||fila.t,
-      estado:n(fila.e),
+      estado:estadoDe(fila),
+      doi:p.doi==null?null:n(p.doi),
       cendis:cendis,
       oc:oc,
       fechaOC:c?c.fecha:'',
@@ -15039,16 +15053,19 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     for(var i=0;i<fila.u.length;i++)if(n(fila.u[i])>=1)con++;
     return fila.u.length?con/fila.u.length*100:0;
   }
-  function etiquetaEstado(e){
-    if(!DATOS)return '';
-    for(var i=0;i<DATOS.estados.length;i++)if(DATOS.estados[i].n===e)return DATOS.estados[i].t;
-    return 'Sin estado';
+  /* Ningun producto puede quedar sin etiqueta: si el corte no la trae, se
+     asume agotado, que es lo que significa no tener disponibilidad. */
+  function estadoDe(f){
+    var p=maestro(f.c)||{},e=s(p.dispEstado).toUpperCase();
+    for(var i=0;i<ESTADOS_DISP.length;i++)if(ESTADOS_DISP[i].k===e)return e;
+    return 'AGOTADO';
   }
-  function accionEstado(e){
-    if(!DATOS)return '';
-    for(var i=0;i<DATOS.estados.length;i++)if(DATOS.estados[i].n===e)return DATOS.estados[i].a;
-    return '';
+  function infoEstado(k){
+    for(var i=0;i<ESTADOS_DISP.length;i++)if(ESTADOS_DISP[i].k===k)return ESTADOS_DISP[i];
+    return ESTADOS_DISP[ESTADOS_DISP.length-1];
   }
+  function etiquetaEstado(k){return infoEstado(k).t}
+  function accionEstado(k){return infoEstado(k).a}
 
   /* ---------- carga del bloque del mes ----------
      Primero se busca dentro del propio llavero.json (bloque SD), que es donde
@@ -15112,13 +15129,13 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     return t==='CORE'?'CORE':(t==='COMPLEMENTO'?'COMPLEMENTO':'SIN CLASIFICAR');
   }
   function tarjetas(idx){
-    return DATOS.estados.map(function(e){
-      var c=contar(idx,function(f){return f.e===e.n;});
+    return ESTADOS_DISP.map(function(e){
+      var c=contar(idx,function(f){return estadoDe(f)===e.k;});
       if(!c.tot)return '';
-      var core=contar(idx,function(f){return f.e===e.n&&tipoDe(f)==='CORE';});
-      var comp=contar(idx,function(f){return f.e===e.n&&tipoDe(f)==='COMPLEMENTO';});
-      return '<article class="v8400Card e'+ESTADO_CLASE[e.n]+'">'
-        +'<div class="v8400CardTop">'+e.n+'. '+esc(e.t)+'</div>'
+      var core=contar(idx,function(f){return estadoDe(f)===e.k&&tipoDe(f)==='CORE';});
+      var comp=contar(idx,function(f){return estadoDe(f)===e.k&&tipoDe(f)==='COMPLEMENTO';});
+      return '<article class="v8400Card e'+e.c+'">'
+        +'<div class="v8400CardTop">'+esc(e.t)+'</div>'
         +'<div class="v8400CardBig">'+pct(c.p)+'</div>'
         +'<div class="v8400CardSub">'+fInt(c.con)+' de '+fInt(c.tot)+' códigos · '+esc(e.a)+'</div>'
         +'<div class="v8400Bar"><i style="width:'+c.p.toFixed(1)+'%"></i></div>'
@@ -15147,13 +15164,13 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<th class="num">Códigos</th><th class="num">% del portafolio</th>'
       +'<th class="num">Con unidades</th>'
       +'<th class="num">% Cobertura</th><th>&nbsp;</th></tr></thead><tbody>';
-    DATOS.estados.forEach(function(e){
-      var c=contar(idx,function(f){return f.e===e.n;});
+    ESTADOS_DISP.forEach(function(e){
+      var c=contar(idx,function(f){return estadoDe(f)===e.k;});
       if(!c.tot)return;
-      h+=linea('<b>'+e.n+'. '+esc(e.t)+'</b> <small>'+esc(e.a)+'</small>',c,'v8400Grupo e'+ESTADO_CLASE[e.n]);
+      h+=linea('<b>'+esc(e.t)+'</b> <small>'+esc(e.a)+'</small>',c,'v8400Grupo e'+e.c);
       ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
-        var d=contar(idx,function(f){return f.e===e.n&&tipoDe(f)===tp;});
-        if(d.tot)h+=linea('<span class="v8400Sangria">'+esc(tp.charAt(0)+tp.slice(1).toLowerCase())+'</span>',d,'v8400Sub e'+ESTADO_CLASE[e.n]);
+        var d=contar(idx,function(f){return estadoDe(f)===e.k&&tipoDe(f)===tp;});
+        if(d.tot)h+=linea('<span class="v8400Sangria">'+esc(tp.charAt(0)+tp.slice(1).toLowerCase())+'</span>',d,'v8400Sub e'+e.c);
       });
     });
     h+=linea('<b>Total general</b>',contar(idx,function(){return true;}),'v8400Total');
@@ -15173,7 +15190,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
        "donny nochero" espera el mismo resultado que con "nochero donny". */
     var q=normalizar(filtro.q).trim().split(/\s+/).filter(Boolean);
     return DATOS.rows.filter(function(f){
-      if(filtro.estado&&String(f.e)!==filtro.estado)return false;
+      if(filtro.estado&&estadoDe(f)!==filtro.estado)return false;
       if(filtro.tipo&&tipoDe(f)!==filtro.tipo)return false;
       if(filtro.cat||filtro.lin||filtro.sub){
         var k=clas(f);
@@ -15223,6 +15240,14 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   function imagen(cod){
     try{return typeof imageThumb==='function'?imageThumb(cod,'sm'):''}catch(_){return ''}
   }
+  /* Hay productos que casi no se venden y su cobertura en dias se dispara a
+     cifras sin sentido (89.970 dias). Por encima del ano no aporta leerlas. */
+  function diasInv(v){
+    if(v==null||!isFinite(v))return '<span class="v8400Nulo">—</span>';
+    var x=Math.round(v);
+    if(x<=0)return '<span class="v8400Nulo">0</span>';
+    return x>365?'+365':fInt(x);
+  }
   function filaHtml(f,idx){
     var d=ficha(f,idx);
     return '<tr class="v8400Fila" data-sd-code="'+esc(d.cod)+'">'
@@ -15233,12 +15258,12 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<td class="v8400Tenue">'+esc(d.lin)+'</td>'
       +'<td class="v8400Tenue">'+esc(d.sub)+'</td>'
       +'<td><span class="v8400Tipo">'+esc(d.tipo)+'</span></td>'
-      +'<td><span class="v8400Pill e'+ESTADO_CLASE[d.estado]+'">'+d.estado+'. '+esc(etiquetaEstado(d.estado))+'</span></td>'
+      +'<td><span class="v8400Pill e'+infoEstado(d.estado).c+'" title="'+esc(accionEstado(d.estado))+'">'+esc(etiquetaEstado(d.estado))+'</span></td>'
       +'<td class="num"'+(d.delMes?' title="Del archivo del mes: ninguna tienda tiene el producto, asi que el corte de hoy no lo reporta."':'')+'>'
       +(d.cendis==null?'<span class="v8400Nulo">—</span>'
         :fInt(d.cendis)+(d.delMes?'<div class="v8400ProdCod">del mes</div>':''))+'</td>'
       +'<td class="num">'+(d.oc?fInt(d.oc)+(d.fechaOC?'<div class="v8400ProdCod">llega '+esc(d.fechaOC)+'</div>':''):'<span class="v8400Nulo">—</span>')+'</td>'
-      +'<td class="num"><b>'+(d.dispMes==null?'<span class="v8400Nulo">—</span>':fInt(d.dispMes))+'</b></td>'
+      +'<td class="num">'+diasInv(d.doi)+'</td>'
       +'<td><div class="v8400Cob"><div class="v8400Bar"><i style="width:'+d.cobertura.toFixed(1)+'%"></i></div><b>'+Math.round(d.cobertura)+'%</b></div></td>'
       +'<td class="num"><span class="v8400Mias'+(d.mias?'':' cero')+'">'+fInt(d.mias)+'</span></td>'
       +'<td class="num">'+(d.canMin==null?'<span class="v8400Nulo">—</span>'
@@ -15285,16 +15310,16 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var idx=indiceTienda(tiendaActual()),filas=filtradas(idx);
     var cabecera=['CATEGORIA','LINEA','SUBLINEA','TIPO','Codigo','nombre',
       'Estado Disponibilidad','Inventario hoy COL (und)','En orden de compra (und)',
-      'Fecha de llegada','Disponible (und)','%Cobertura Tiendas']
+      'Fecha de llegada','Dias de inventario','%Cobertura Tiendas']
       .concat(DATOS.tiendas.map(nombreTienda))
       .concat([nombreTienda(tiendaActual())+' (Unidades)',
                'Presencia (Can Min)','Existencia (Can Sum)']);
     var cuerpo=filas.map(function(f){
       var d=ficha(f,idx);
       return [d.cat,d.lin,d.sub,d.tipo,d.cod,d.nombre,
-        d.estado+'. '+etiquetaEstado(d.estado)+' – '+accionEstado(d.estado),
+        etiquetaEstado(d.estado),
         d.cendis==null?'':d.cendis, d.oc, d.fechaOC,
-        d.dispMes==null?'':d.dispMes,
+        d.doi==null?'':Math.round(d.doi),
         Math.round(d.cobertura)/100
       ].concat(f.u.map(function(u){return n(u)}))
        .concat([d.mias,d.canMin==null?'':d.canMin,d.canSum]);
@@ -15308,12 +15333,12 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       ['Estado / Tipo','Códigos','% del portafolio','Con unidades','% Cobertura']];
     var TOT=contar(idx,function(){return true}).tot||1;
     function linea(nom,c){datos.push([nom,c.tot,c.tot/TOT,c.con,c.tot?c.con/c.tot:0])}
-    DATOS.estados.forEach(function(e){
-      var c=contar(idx,function(f){return f.e===e.n});
+    ESTADOS_DISP.forEach(function(e){
+      var c=contar(idx,function(f){return estadoDe(f)===e.k});
       if(!c.tot)return;
-      linea(e.n+'. '+e.t+' – '+e.a,c);
+      linea(e.t+' – '+e.a,c);
       ['CORE','COMPLEMENTO','SIN CLASIFICAR'].forEach(function(tp){
-        var d=contar(idx,function(f){return f.e===e.n&&tipoDe(f)===tp});
+        var d=contar(idx,function(f){return estadoDe(f)===e.k&&tipoDe(f)===tp});
         if(d.tot)linea('   '+tp.charAt(0)+tp.slice(1).toLowerCase(),d);
       });
     });
@@ -15426,12 +15451,12 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<div class="v8400ResumenWrap" id="v8400TablaCob"></div></div></div>';
   }
   function panelConsolidado(){
-    var ops=DATOS.estados.map(function(e){
-      return '<option value="'+e.n+'">'+e.n+'. '+esc(e.t)+'</option>';
+    var ops=ESTADOS_DISP.map(function(e){
+      return '<option value="'+esc(e.k)+'">'+esc(e.t)+'</option>';
     }).join('');
     return '<div class="card v8400Panel" id="v8400PanelCons"'+(VISTA==='consolidado'?'':' hidden')+'>'
       +'<div class="chead"><div><div class="tt">Portafolio del periodo</div>'
-      +'<div class="ds">Disponible del mes = CENDIS de hoy más lo que está en orden de compra</div></div>'
+      +'<div class="ds">Etiqueta calculada con el corte de hoy: cantidad en CENDIS cruzada con los días de inventario</div></div>'
       +'<div class="rt"><span id="v8400Cuenta"></span>'
       +'<button class="v8400Excel" type="button" id="v8400Excel" title="Descargar en Excel con la información del corte de hoy">⬇ Excel</button></div></div>'
       +'<div class="cbody"><div class="v8400Filtros">'
@@ -15447,7 +15472,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<div class="v8400TablaWrap"><table class="v8400Tabla"><thead><tr>'
       +'<th class="v8400ColProd">Producto</th><th>Categoría</th><th>Línea</th><th>Sublínea</th>'
       +'<th>Tipo</th><th>Estado disponibilidad</th><th class="num">CENDIS hoy</th>'
-      +'<th class="num">En OC</th><th class="num">Disp. mes</th><th>Cobertura tiendas</th>'
+      +'<th class="num">En OC</th><th class="num">D\u00edas inv.</th><th>Cobertura tiendas</th>'
       +'<th class="num"><span class="v8400NombreTienda"></span> (Unidades)</th>'
       +'<th class="num">Presencia <span class="v8400ThSub">(Can Min)</span></th>'
       +'<th class="num">Existencia <span class="v8400ThSub">(Can Sum)</span></th><th></th>'

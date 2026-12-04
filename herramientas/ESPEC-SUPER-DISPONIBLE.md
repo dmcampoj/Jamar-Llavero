@@ -6,6 +6,14 @@ El módulo Disponibilidad Comercial del Llavero necesita tres cosas que el corte
 diario no trae hoy. Todo lo demás ya lo resuelve el propio Llavero y **no hay
 que duplicarlo**.
 
+> **Actualizado el 04/12/2026.** El **estado de disponibilidad ya no sale de
+> aquí**: lo calcula el cargue y llega en `P[codigo].dispEstado`, con seis
+> etiquetas (Súper disponible, Alta, Media, Baja, En tránsito, Agotado), según
+> la matriz acordada con Abastecimiento que cruza la cantidad en CENDIS con los
+> días de inventario. El campo `e` de este bloque y la lista `estados` quedaron
+> sin uso. Del Excel mensual el módulo solo sigue necesitando **qué códigos
+> componen el portafolio del mes y sus unidades por tienda**.
+
 ## Qué NO hay que mandar
 
 El módulo lo saca solo del cargue que ya existe:
