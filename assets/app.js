@@ -15730,27 +15730,34 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var P=portafolio();
     if(!P)return null;
 
+    /* De cada posicion de guia se usan el frente (campo 0) y el SKU (campo 2).
+       El campo 1 es '?' en las 1.570 posiciones del corte y el 3 ya se habia
+       descartado en V86.382: no es un estado ni corresponde a nada. */
     var porSku={},nombreGuia={};
     guiasCorte().forEach(function(g){
       var gc=s(g&&g[0]);
       if(!gc)return;
-      nombreGuia[gc]={n:s(g&&g[1])||gc,cat:s(g&&g[2])};
+      var pos=[];
       (Array.isArray(g&&g[3])?g[3]:[]).forEach(function(p){
         var sku=s(p&&p[2]);
         if(!sku)return;
+        pos.push({frente:s(p&&p[0])||'1',cod:sku});
         if(!porSku[sku])porSku[sku]=[];
         if(porSku[sku].indexOf(gc)<0)porSku[sku].push(gc);
       });
+      nombreGuia[gc]={n:s(g&&g[1])||gc,cat:s(g&&g[2]),pos:pos};
     });
 
+    /* Por tienda se guarda el par [codigo, unidades]: el nombre solo dice
+       donde esta, y lo que hace falta para montar es cuantas hay. */
     var enTienda={},oc={},St=tiendas();
     Object.keys(St).forEach(function(cod){
       (St[cod].inventario||[]).forEach(function(fila){
-        var c=s(fila&&fila.codigo);
+        var c=s(fila&&fila.codigo),u=n(fila&&fila.stock);
         if(!c)return;
-        if(n(fila.stock)>0){
-          if(!enTienda[c])enTienda[c]=[];
-          if(enTienda[c].indexOf(cod)<0)enTienda[c].push(cod);
+        if(u>0){
+          if(!enTienda[c])enTienda[c]={};
+          enTienda[c][cod]=n(enTienda[c][cod])+u;
         }
         oc[c]=n(oc[c])+n(fila.unidadesOC);
       });
@@ -15760,11 +15767,14 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     Object.keys(P).forEach(function(cod){
       var p=P[cod],est=s(p.estado).toUpperCase();
       if(est!=='A'&&est!=='N'&&est!=='O'&&est!=='T')return;
-      var gs=porSku[cod]||[],ts=enTienda[cod]||[];
+      var gs=porSku[cod]||[],mapa=enTienda[cod]||{},
+          ts=Object.keys(mapa).map(function(k){return [k,mapa[k]]})
+               .sort(function(a,b){return b[1]-a[1]});
       filas.push({
         cod:cod,nombre:s(p.n),cat:s(p.cat),lin:s(p.lin),sub:s(p.sub),
         cc:s(p.cc),est:est,sur:s(p.surtido),mat:s(p.matriz),
         g:gs,nG:gs.length,t:ts,nT:ts.length,
+        uT:ts.reduce(function(a,x){return a+x[1]},0),
         de:s(p.dispEstado).toUpperCase()||'AGOTADO',
         rank:info(p.dispEstado).r,
         cen:(p.dispCendis==null?null:n(p.dispCendis)),
@@ -15852,7 +15862,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     if(!f.nG)return '<span class="v8500Nulo">—</span>';
     var v=f.g.slice(0,2).map(function(g){
       var nom=(ix.guias[g]&&ix.guias[g].n)||g;
-      return '<span class="v8500Chip" title="'+esc(nom)+'">'+esc(nom)+'</span>';
+      return '<button class="v8500Chip v8500Guia" type="button" data-dv-guia="'+esc(g)+'"'
+        +' title="Ver los componentes de '+esc(nom)+'">'+esc(nom)+'</button>';
     }).join('');
     if(f.nG>2)v+='<span class="v8500Chip v8500Mas">+'+(f.nG-2)+'</span>';
     return v;
@@ -15881,16 +15892,19 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   }
   function detalleHtml(f){
     var ix=indice(),
-        ts=f.t.map(function(k){
-          return '<span class="v8500Tag">'+esc(nombreTienda(k))+'</span>';
+        ts=f.t.map(function(x){
+          return '<span class="v8500Tag"><span>'+esc(nombreTienda(x[0]))+'</span>'
+            +'<b>'+fInt(x[1])+'</b></span>';
         }).join(''),
         gs=f.g.map(function(k){
           var g=ix.guias[k]||{};
-          return '<span class="v8500Tag v8500TagG">'+esc(g.n||k)
-            +(g.cat?' · '+esc(g.cat):'')+'</span>';
+          return '<button class="v8500Tag v8500TagG" type="button" data-dv-guia="'+esc(k)+'"'
+            +' title="Ver los componentes">'+esc(g.n||k)
+            +(g.cat?' · '+esc(g.cat):'')+'</button>';
         }).join('');
     return '<tr class="v8500Detalle"><td colspan="11"><div class="v8500DetalleCaja">'
-      +'<div class="v8500DetalleTit">Tiendas con existencia ('+fInt(f.nT)+')</div>'
+      +'<div class="v8500DetalleTit">Tiendas con existencia ('+fInt(f.nT)+' tiendas · '
+        +fInt(f.uT)+' unidades)</div>'
       +'<div class="v8500Tags">'+(ts||'<span class="v8500Nulo">No hay unidades en ninguna tienda.</span>')+'</div>'
       +(f.nG?'<div class="v8500DetalleTit" style="margin-top:14px">Guías en las que está ('+fInt(f.nG)+')</div>'
         +'<div class="v8500Tags">'+gs+'</div>':'')
@@ -15985,10 +15999,11 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'</div></div></div>'
 
       +'<div class="card"><div class="chead"><div><div class="tt">Productos</div>'
-      +'<div class="ds">Toca el encabezado de una columna para ordenar, y el número de tiendas '
-      +'para ver cuáles son</div></div></div>'
+      +'<div class="ds">Toca el encabezado de una columna para ordenar, el nombre de una guía '
+      +'para ver sus componentes, y el número de tiendas para ver cuáles son y con cuántas '
+      +'unidades</div></div></div>'
       +'<div class="cbody"><div class="v8500TablaWrap"><table class="v8500Tabla"><thead><tr id="v8500Cab">'
-      +'<th class="v8500ColFoto">Foto</th>'
+      +'<th class="v8500ColFoto">Imagen</th>'
       +th('cod','Código')
       +th('nombre','Nombre')
       +th('est','Estado')
@@ -16063,6 +16078,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
         pintarTabla();
         return;
       }
+      var gu=t.closest?t.closest('[data-dv-guia]'):null;
+      if(gu){abrirGuia(s(gu.getAttribute('data-dv-guia')));return}
       var mas=t.closest?t.closest('.v8500Mas'):null;
       if(mas){
         var fr=mas.closest('tr'),c2=fr?s(fr.getAttribute('data-dv-code')):'';
@@ -16110,6 +16127,72 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     try{return (typeof VIEW!=='undefined'&&VIEW==='dashvisuals')}catch(_){return false}
   }
 
+  /* ---------- la guia por dentro ---------- */
+  /* Se reusa el modal del legacy (#rangeModal) para no inventar otro. */
+  function fichaDe(cod){
+    var ix=indice();
+    if(!ix)return null;
+    if(!ix.porCod){
+      ix.porCod={};
+      ix.filas.forEach(function(f){ix.porCod[f.cod]=f});
+    }
+    return ix.porCod[cod]||null;
+  }
+  function abrirGuia(gc){
+    var ix=indice(),g=ix&&ix.guias[gc];
+    if(!g)return;
+    var modal=document.getElementById('rangeModal'),
+        body=document.getElementById('rangeModalBody'),
+        tt=document.getElementById('rangeModalTitle'),
+        ss=document.getElementById('rangeModalSubtitle');
+    if(!modal||!body)return;
+
+    /* Un mismo codigo puede ir en varios frentes de la guia: se agrupa para no
+       repetir la fila, y se dice en cuales frentes va. */
+    var orden=[],mapa={};
+    (g.pos||[]).forEach(function(p){
+      if(!mapa[p.cod]){mapa[p.cod]={cod:p.cod,frentes:[]};orden.push(mapa[p.cod])}
+      if(mapa[p.cod].frentes.indexOf(p.frente)<0)mapa[p.cod].frentes.push(p.frente);
+    });
+
+    var listos=0,fuera=0;
+    var filas=orden.map(function(it){
+      var f=fichaDe(it.cod);
+      if(!f){
+        fuera++;
+        return '<tr class="v8500GuiaFuera"><td>'+imagen(it.cod)+'</td>'
+          +'<td class="num">'+esc(it.frentes.join(', '))+'</td>'
+          +'<td class="v8500Cod">'+esc(it.cod)+'</td>'
+          +'<td colspan="6"><span class="v8500Nulo">Este código no está en el portafolio '
+          +'del corte: no tiene estado, surtido ni disponibilidad.</span></td></tr>';
+      }
+      var e=info(f.de);
+      if(f.de!=='AGOTADO'&&f.de!=='EN TRANSITO')listos++;
+      return '<tr><td>'+imagen(f.cod)+'</td>'
+        +'<td class="num">'+esc(it.frentes.join(', '))+'</td>'
+        +'<td class="v8500Cod">'+esc(f.cod)+'</td>'
+        +'<td><div class="v8500Nom">'+esc(f.nombre)+'</div>'
+          +'<div class="v8500Sub">'+esc(f.cat)+' · '+esc(f.lin)+' · '+esc(f.sub)+' · '+esc(f.cc)+'</div></td>'
+        +'<td><span class="v8500Est e'+esc(f.est)+'">'+esc(f.est)+'</span></td>'
+        +'<td>'+esc(f.mat||'—')+'<div class="v8500Sub">'+esc(f.sur)+'</div></td>'
+        +'<td><span class="v8500Pill e'+e.c+'">'+esc(e.t)+'</span></td>'
+        +'<td class="num">'+((f.cen==null)?'<span class="v8500Nulo">—</span>':fInt(Math.max(0,f.cen)))+'</td>'
+        +'<td class="num">'+(f.oc?fInt(f.oc):'<span class="v8500Nulo">0</span>')+'</td>'
+        +'<td class="num">'+(f.nT?fInt(f.nT)+' · '+fInt(f.uT)+' u':'<span class="v8500Nulo">0</span>')+'</td></tr>';
+    }).join('');
+
+    if(tt)tt.textContent='Guía · '+(g.n||gc);
+    if(ss)ss.textContent=(g.cat?g.cat+' · ':'')+fInt(orden.length)+' productos · '
+      +fInt(listos)+' con disponibilidad hoy'+(fuera?' · '+fInt(fuera)+' fuera del portafolio':'');
+    body.innerHTML='<div class="v8500GuiaWrap"><table class="v8500Tabla v8500GuiaTabla"><thead><tr>'
+      +'<th class="v8500ColFoto">Imagen</th><th class="num">Frente</th><th>Código</th><th>Nombre</th>'
+      +'<th>Estado</th><th>Surtido</th><th>Disponibilidad comercial</th>'
+      +'<th class="num">Disponibilidad hoy</th><th class="num">OC</th><th class="num">Tiendas</th>'
+      +'</tr></thead><tbody>'+(filas||'<tr><td colspan="10" class="v8500Vacio">La guía no tiene posiciones.</td></tr>')
+      +'</tbody></table></div>';
+    modal.classList.add('on','v8664Wide');
+  }
+
   /* ---------- Excel ---------- */
   function exportar(){
     var ix=indice();
@@ -16117,7 +16200,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var filas=ordenadas(filtradas()),
         datos=[['CODIGO','NOMBRE','CATEGORIA','LINEA','SUBLINEA','CLASIFICACION','ESTADO',
                 'SURTIDO','TIPO DE SURTIDO','TIENE GUIAS','GUIAS','DISPONIBILIDAD COMERCIAL',
-                'DISPONIBILIDAD HOY','EN OC','TIENDAS','CUALES TIENDAS']];
+                'DISPONIBILIDAD HOY','EN OC','TIENDAS','UNIDADES EN TIENDAS',
+                'CUALES TIENDAS Y CUANTAS']];
     filas.forEach(function(f){
       datos.push([f.cod,f.nombre,f.cat,f.lin,f.sub,f.cc,f.est,f.sur,f.mat,
         f.nG?'SI':'NO',
@@ -16125,12 +16209,13 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
         info(f.de).t,
         (f.cen==null?'':Math.max(0,f.cen)),
         f.oc,f.nT,
-        f.t.map(function(k){return nombreTienda(k)}).join(' | ')]);
+        f.uT,
+        f.t.map(function(x){return nombreTienda(x[0])+' ('+x[1]+')'}).join(' | ')]);
     });
     var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(datos);
     ws['!cols']=[{wch:12},{wch:44},{wch:18},{wch:18},{wch:22},{wch:14},{wch:9},
                  {wch:15},{wch:22},{wch:12},{wch:46},{wch:20},{wch:18},{wch:10},
-                 {wch:9},{wch:50}];
+                 {wch:9},{wch:19},{wch:60}];
     XLSX.utils.book_append_sheet(wb,ws,'Visuals');
     var f='Dashboard_Visuals';
     try{
