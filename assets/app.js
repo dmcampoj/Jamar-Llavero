@@ -15960,12 +15960,10 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     }
     var conG=0;
     todas.forEach(function(f){if(f.nG)conG++});
-    var cuenta=document.getElementById('v8500Cuenta');
-    if(cuenta)cuenta.textContent=fInt(todas.length)+' productos · '+fInt(conG)+' con guía · '
-      +fInt(todas.length-conG)+' sin guía';
     var pie=document.getElementById('v8500Pie');
     if(pie){
-      pie.innerHTML='<span>Mostrando '+fInt(vis.length)+' de '+fInt(todas.length)+'</span>'
+      pie.innerHTML='<span>Mostrando '+fInt(vis.length)+' de '+fInt(todas.length)+' · '
+        +fInt(conG)+' con guía · '+fInt(todas.length-conG)+' sin guía</span>'
         +(vis.length<todas.length?'<button type="button" id="v8500Mas">Ver '+TOPE+' más</button>':'');
     }
     pintarCabecera();
@@ -16021,13 +16019,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
         +' tabindex="0" role="button">'+esc(txt)+' <span class="v8500Ord">↕</span></th>';
     }
     return '<div class="card v8500Card0"><div class="chead">'
-      +'<div class="cnum n1">◳</div><div><div class="tt">Dashboard de Visuals</div>'
-      +'<div class="ds">El portafolio cruzado contra las '+fInt(gs.length)+' guías de exhibición: '
-      +'qué producto tiene guía, en cuáles está, y con qué disponibilidad llega a montarse el ambiente. '
-      +fInt(ix.filas.length)+' productos de estado A, N, O y T en '
-      +esc(CATEGORIAS.slice(0,-1).join(', '))+' y '+esc(CATEGORIAS[CATEGORIAS.length-1])
-      +'.</div></div>'
-      +'<div class="rt"><span id="v8500Cuenta"></span>'
+      +'<div class="cnum n1">◳</div><div><div class="tt">Dashboard de Visuals</div></div>'
+      +'<div class="rt">'
       +'<button class="v8500Excel" type="button" id="v8500Excel" title="Descargar en Excel lo que se ve con los filtros de arriba">⬇ Excel</button>'
       +'</div></div></div>'
 
@@ -16292,8 +16285,9 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   function agregarMenu(){
     var nav=document.getElementById('nav');
     if(!nav||nav.querySelector('a[data-v="dashvisuals"]'))return;
-    var ancla=nav.querySelector('a[data-v="superdisponible"]')
-           ||nav.querySelector('a[data-v="markdown"]');
+    var ancla=nav.querySelector('a[data-v="directores"]')
+           ||nav.querySelector('a[data-v="dashboard"]')
+           ||nav.querySelector('a[data-v="superdisponible"]');
     var a=document.createElement('a');
     a.setAttribute('data-v','dashvisuals');
     a.innerHTML='<span class="ic">◳</span> Dashboard de Visuals';
