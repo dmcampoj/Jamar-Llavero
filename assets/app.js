@@ -15722,6 +15722,12 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     try{return typeof imageThumb==='function'?imageThumb(cod,'sm'):''}catch(_){return ''}
   }
 
+  function tiendaActual(){
+    var cur='';
+    try{cur=s(typeof CUR!=='undefined'?CUR:'')}catch(_){cur=''}
+    return (cur&&cur!=='__ALL__'&&tiendas()[cur])?cur:'';
+  }
+
   /* ---------- el cruce ---------- */
   /* Se arma una sola vez por corte: 20.000 productos contra 162 guias es
      trabajo de sobra para repetirlo en cada tecla del buscador. */
@@ -15773,7 +15779,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       filas.push({
         cod:cod,nombre:s(p.n),cat:s(p.cat),lin:s(p.lin),sub:s(p.sub),
         cc:s(p.cc),est:est,sur:s(p.surtido),mat:s(p.matriz),
-        g:gs,nG:gs.length,t:ts,nT:ts.length,
+        g:gs,nG:gs.length,t:ts,nT:ts.length,tm:mapa,
         uT:ts.reduce(function(a,x){return a+x[1]},0),
         de:s(p.dispEstado).toUpperCase()||'AGOTADO',
         rank:info(p.dispEstado).r,
@@ -15891,10 +15897,21 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'</tr>';
   }
   function detalleHtml(f){
+    /* Mismo bloque que el de Disponibilidad Comercial: salen las 22 tiendas,
+       no solo donde hay unidades, porque el cero tambien es informacion. La
+       tienda del usuario va de primera y resaltada; el resto, de mas a menos. */
     var ix=indice(),
-        ts=f.t.map(function(x){
-          return '<span class="v8500Tag"><span>'+esc(nombreTienda(x[0]))+'</span>'
-            +'<b>'+fInt(x[1])+'</b></span>';
+        mia=tiendaActual(),
+        ts=Object.keys(tiendas()).map(function(k){
+          return {cod:k,nom:nombreTienda(k),u:n(f.tm&&f.tm[k])};
+        }).sort(function(a,b){
+          if(a.cod===mia)return -1;
+          if(b.cod===mia)return 1;
+          if(b.u!==a.u)return b.u-a.u;
+          return a.nom.localeCompare(b.nom,'es');
+        }).map(function(x){
+          return '<div class="v8500Chip2'+(x.u?'':' cero')+(x.cod===mia?' mia':'')+'">'
+            +'<span>'+esc(x.nom)+'</span><b>'+fInt(x.u)+'</b></div>';
         }).join(''),
         gs=f.g.map(function(k){
           var g=ix.guias[k]||{};
@@ -15903,9 +15920,10 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
             +(g.cat?' · '+esc(g.cat):'')+'</button>';
         }).join('');
     return '<tr class="v8500Detalle"><td colspan="11"><div class="v8500DetalleCaja">'
-      +'<div class="v8500DetalleTit">Tiendas con existencia ('+fInt(f.nT)+' tiendas · '
-        +fInt(f.uT)+' unidades)</div>'
-      +'<div class="v8500Tags">'+(ts||'<span class="v8500Nulo">No hay unidades en ninguna tienda.</span>')+'</div>'
+      +'<div class="v8500DetalleTit">Unidades por tienda · '+esc(f.cod)+' · '
+        +fInt(f.nT)+' de '+fInt(Object.keys(tiendas()).length)+' tiendas con existencia · '
+        +fInt(f.uT)+' unidades</div>'
+      +'<div class="v8500Chips">'+ts+'</div>'
       +(f.nG?'<div class="v8500DetalleTit" style="margin-top:14px">Guías en las que está ('+fInt(f.nG)+')</div>'
         +'<div class="v8500Tags">'+gs+'</div>':'')
       +'</div></td></tr>';
@@ -15932,6 +15950,19 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
         +(vis.length<todas.length?'<button type="button" id="v8500Mas">Ver '+TOPE+' más</button>':'');
     }
     pintarCabecera();
+    ajustarDetalles();
+  }
+  /* El bloque de tiendas se queda quieto mientras la tabla se mueve de lado.
+     Con position:sticky solo no basta: hay que darle el ancho visible de la
+     tabla, porque si la caja es mas angosta que el recorrido horizontal, al
+     llegar al tope se corre. Es el mismo ajuste de Disponibilidad Comercial. */
+  function ajustarDetalles(){
+    var wrap=document.querySelector('.v8500TablaWrap');
+    if(!wrap)return;
+    var ancho=Math.max(240,wrap.clientWidth-26);
+    Array.prototype.forEach.call(document.querySelectorAll('.v8500DetalleCaja'),function(caja){
+      caja.style.width=ancho+'px';
+    });
   }
   function pintarCabecera(){
     var tr=document.getElementById('v8500Cab');
@@ -16273,6 +16304,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     engancharSetView();
     agregarMenu();
   }
+  window.addEventListener('resize',function(){if(activo())ajustarDetalles()});
   function instalar(){
     if(typeof window.setView!=='function'||!portafolio()){
       setTimeout(instalar,300);

@@ -7804,3 +7804,14 @@ button.v8500Tag:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .v8500GuiaWrap{overflow:auto;max-height:64vh;border:1px solid var(--line);border-radius:12px}
 table.v8500GuiaTabla{min-width:1040px}
 table.v8500GuiaTabla tr.v8500GuiaFuera td{background:#fffaf2}
+
+/* V86.502 · El detalle de tiendas, igual al de Disponibilidad Comercial */
+.v8500Chips{display:flex;flex-wrap:wrap;gap:7px}
+.v8500Chips .v8500Chip2{flex:0 1 auto;min-width:132px}
+.v8500Chip2{display:flex;justify-content:space-between;gap:8px;border:1px solid #cdebd8;
+  background:#e7f7ed;color:#13662f;border-radius:9px;padding:6px 10px;font-size:11.5px}
+.v8500Chip2 b{font-variant-numeric:tabular-nums}
+.v8500Chip2.cero{border-color:#f6d2d6;background:#ffecee;color:#9a3b43}
+.v8500Chip2.mia{outline:2px solid var(--brand);outline-offset:-2px}
+#content table.v8500Tabla tr.v8500Detalle td,
+table.v8500Tabla tr.v8500Detalle td{padding:0!important}
