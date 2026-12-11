@@ -16177,6 +16177,9 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   function activo(){
     try{return (typeof VIEW!=='undefined'&&VIEW==='dashvisuals')}catch(_){return false}
   }
+  function esLider(){
+    try{return typeof IS_LEADER!=='undefined'&&!!IS_LEADER}catch(_){return false}
+  }
 
   /* ---------- la guia por dentro ---------- */
   /* Se reusa el modal del legacy (#rangeModal) para no inventar otro. */
@@ -16289,6 +16292,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
            ||nav.querySelector('a[data-v="dashboard"]')
            ||nav.querySelector('a[data-v="superdisponible"]');
     var a=document.createElement('a');
+    a.className='leaderOnly';
     a.setAttribute('data-v','dashvisuals');
     a.innerHTML='<span class="ic">◳</span> Dashboard de Visuals';
     a.title='Dashboard de Visuals';
@@ -16299,6 +16303,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
         if(typeof openLeaderModal==='function')openLeaderModal(true);
         return;
       }}catch(_){}
+      if(!esLider())return;
       try{if(typeof setActiveNav==='function')setActiveNav('dashvisuals')}catch(_){}
       try{window.setView('dashvisuals')}catch(_){}
       var side=document.getElementById('side');
@@ -16313,6 +16318,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     var envuelto=function(v){
       if(v==='dashvisuals'){
         try{if(typeof isAuthenticated==='function'&&!isAuthenticated())return}catch(_){}
+        if(!esLider())return orig.call(this,'resumen');
         try{VIEW='dashvisuals'}catch(_){}
         try{window.VIEW='dashvisuals'}catch(_){}
         try{document.body.dataset.v8620View='dashvisuals'}catch(_){}
