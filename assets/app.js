@@ -15664,7 +15664,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
 (function(){
   'use strict';
   var IDX=null,TOPE=100,mostrar=TOPE,abierta='';
-  var orden={col:'cod',dir:'asc'};
+  var orden={col:'nombre',dir:'asc'};
   var filtro={q:'',cat:'',lin:'',sub:'',guia:'',queGuia:'',estado:'',
               matriz:'',disp:'',cc:'',tienda:'',surtido:''};
 
@@ -15881,10 +15881,13 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
         titEst='';
     for(var i=0;i<ESTADOS_PROD.length;i++)if(ESTADOS_PROD[i][0]===f.est)titEst=ESTADOS_PROD[i][1];
     return '<tr class="v8500Fila" data-dv-code="'+esc(f.cod)+'">'
-      +'<td class="v8500ColFoto">'+imagen(f.cod)+'</td>'
-      +'<td class="v8500Cod">'+esc(f.cod)+'</td>'
-      +'<td><div class="v8500Nom">'+esc(f.nombre)+'</div>'
-        +'<div class="v8500Sub">'+esc(f.cat)+' · '+esc(f.lin)+' · '+esc(f.sub)+' · '+esc(f.cc)+'</div></td>'
+      +'<td class="v8500ColProd"><div class="v8500Prod">'+imagen(f.cod)
+        +'<div class="v8500ProdTxt"><div class="v8500ProdNom">'+esc(f.nombre)+'</div>'
+        +'<div class="v8500ProdCod">'+esc(f.cod)+'</div></div></div></td>'
+      +'<td>'+esc(f.cat)+'</td>'
+      +'<td class="v8500Tenue">'+esc(f.lin)+'</td>'
+      +'<td class="v8500Tenue">'+esc(f.sub)+'</td>'
+      +'<td><span class="v8500Tipo">'+esc(f.cc)+'</span></td>'
       +'<td><span class="v8500Est e'+esc(f.est)+'" title="'+esc(titEst||f.est)+'">'+esc(f.est)+'</span></td>'
       +'<td>'+esc(f.mat||'—')+'<div class="v8500Sub">'+esc(f.sur)+'</div></td>'
       +'<td><span class="v8500Si'+(f.nG?'':' no')+'">'+(f.nG?'Sí':'No')+'</span></td>'
@@ -15919,7 +15922,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
             +' title="Ver los componentes">'+esc(g.n||k)
             +(g.cat?' · '+esc(g.cat):'')+'</button>';
         }).join('');
-    return '<tr class="v8500Detalle"><td colspan="11"><div class="v8500DetalleCaja">'
+    return '<tr class="v8500Detalle"><td colspan="13"><div class="v8500DetalleCaja">'
       +'<div class="v8500DetalleTit">Unidades por tienda · '+esc(f.cod)+' · '
         +fInt(f.nT)+' de '+fInt(Object.keys(tiendas()).length)+' tiendas con existencia · '
         +fInt(f.uT)+' unidades</div>'
@@ -15933,7 +15936,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     if(!cuerpo)return;
     var todas=ordenadas(filtradas()),vis=todas.slice(0,mostrar);
     if(!todas.length){
-      cuerpo.innerHTML='<tr><td colspan="11" class="v8500Vacio">Ningún producto cumple estos filtros.</td></tr>';
+      cuerpo.innerHTML='<tr><td colspan="13" class="v8500Vacio">Ningún producto cumple estos filtros.</td></tr>';
     }else{
       cuerpo.innerHTML=vis.map(function(f){
         return filaHtml(f)+(abierta===f.cod?detalleHtml(f):'');
@@ -15994,9 +15997,12 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
           return '<option value="'+esc(g)+'">'+esc(ix.guias[g].n||g)+'</option>';
         }).join('');
 
-    function th(col,txt,num){
-      return '<th'+(num?' class="num"':'')+' data-dv-col="'+esc(col)+'" tabindex="0" role="button">'
-        +esc(txt)+' <span class="v8500Ord">↕</span></th>';
+    function th(col,txt,num,clase){
+      var c=[];
+      if(num)c.push('num');
+      if(clase)c.push(clase);
+      return '<th'+(c.length?' class="'+c.join(' ')+'"':'')+' data-dv-col="'+esc(col)+'"'
+        +' tabindex="0" role="button">'+esc(txt)+' <span class="v8500Ord">↕</span></th>';
     }
     return '<div class="card v8500Card0"><div class="chead">'
       +'<div class="cnum n1">◳</div><div><div class="tt">Dashboard de Visuals</div>'
@@ -16034,9 +16040,11 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'para ver sus componentes, y el número de tiendas para ver cuáles son y con cuántas '
       +'unidades</div></div></div>'
       +'<div class="cbody"><div class="v8500TablaWrap"><table class="v8500Tabla"><thead><tr id="v8500Cab">'
-      +'<th class="v8500ColFoto">Imagen</th>'
-      +th('cod','Código')
-      +th('nombre','Nombre')
+      +th('nombre','Producto','','v8500ColProd')
+      +th('cat','Categoría')
+      +th('lin','Línea')
+      +th('sub','Sublínea')
+      +th('cc','Tipo')
       +th('est','Estado')
       +th('mat','Surtido')
       +th('nG','Tiene guías')
@@ -16085,7 +16093,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   }
   function ordenar(col){
     if(orden.col===col)orden.dir=(orden.dir==='asc'?'desc':'asc');
-    else{orden.col=col;orden.dir=(col==='cod'||col==='nombre'||col==='est'||col==='mat')?'asc':'desc'}
+    else{orden.col=col;orden.dir=(col==='nombre'||col==='est'||col==='mat'||col==='cat'
+      ||col==='lin'||col==='sub'||col==='cc')?'asc':'desc'}
     mostrar=TOPE;
     pintarTabla();
   }
@@ -16191,19 +16200,23 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       var f=fichaDe(it.cod);
       if(!f){
         fuera++;
-        return '<tr class="v8500GuiaFuera"><td>'+imagen(it.cod)+'</td>'
+        return '<tr class="v8500GuiaFuera"><td class="v8500ColProd"><div class="v8500Prod">'
+          +imagen(it.cod)+'<div class="v8500ProdTxt">'
+          +'<div class="v8500ProdNom v8500Nulo">Sin nombre en el portafolio</div>'
+          +'<div class="v8500ProdCod">'+esc(it.cod)+'</div></div></div></td>'
           +'<td class="num">'+esc(it.frentes.join(', '))+'</td>'
-          +'<td class="v8500Cod">'+esc(it.cod)+'</td>'
-          +'<td colspan="6"><span class="v8500Nulo">Este código no está en el portafolio '
+          +'<td colspan="8"><span class="v8500Nulo">Este código no está en el portafolio '
           +'del corte: no tiene estado, surtido ni disponibilidad.</span></td></tr>';
       }
       var e=info(f.de);
       if(f.de!=='AGOTADO'&&f.de!=='EN TRANSITO')listos++;
-      return '<tr><td>'+imagen(f.cod)+'</td>'
+      return '<tr><td class="v8500ColProd"><div class="v8500Prod">'+imagen(f.cod)
+        +'<div class="v8500ProdTxt"><div class="v8500ProdNom">'+esc(f.nombre)+'</div>'
+        +'<div class="v8500ProdCod">'+esc(f.cod)+'</div></div></div></td>'
         +'<td class="num">'+esc(it.frentes.join(', '))+'</td>'
-        +'<td class="v8500Cod">'+esc(f.cod)+'</td>'
-        +'<td><div class="v8500Nom">'+esc(f.nombre)+'</div>'
-          +'<div class="v8500Sub">'+esc(f.cat)+' · '+esc(f.lin)+' · '+esc(f.sub)+' · '+esc(f.cc)+'</div></td>'
+        +'<td>'+esc(f.cat)+'</td>'
+        +'<td class="v8500Tenue">'+esc(f.lin)+'</td>'
+        +'<td class="v8500Tenue">'+esc(f.sub)+'</td>'
         +'<td><span class="v8500Est e'+esc(f.est)+'">'+esc(f.est)+'</span></td>'
         +'<td>'+esc(f.mat||'—')+'<div class="v8500Sub">'+esc(f.sur)+'</div></td>'
         +'<td><span class="v8500Pill e'+e.c+'">'+esc(e.t)+'</span></td>'
@@ -16216,10 +16229,11 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     if(ss)ss.textContent=(g.cat?g.cat+' · ':'')+fInt(orden.length)+' productos · '
       +fInt(listos)+' con disponibilidad hoy'+(fuera?' · '+fInt(fuera)+' fuera del portafolio':'');
     body.innerHTML='<div class="v8500GuiaWrap"><table class="v8500Tabla v8500GuiaTabla"><thead><tr>'
-      +'<th class="v8500ColFoto">Imagen</th><th class="num">Frente</th><th>Código</th><th>Nombre</th>'
+      +'<th class="v8500ColProd">Producto</th><th class="num">Frente</th>'
+      +'<th>Categoría</th><th>Línea</th><th>Sublínea</th>'
       +'<th>Estado</th><th>Surtido</th><th>Disponibilidad comercial</th>'
       +'<th class="num">Disponibilidad hoy</th><th class="num">OC</th><th class="num">Tiendas</th>'
-      +'</tr></thead><tbody>'+(filas||'<tr><td colspan="10" class="v8500Vacio">La guía no tiene posiciones.</td></tr>')
+      +'</tr></thead><tbody>'+(filas||'<tr><td colspan="11" class="v8500Vacio">La guía no tiene posiciones.</td></tr>')
       +'</tbody></table></div>';
     modal.classList.add('on','v8664Wide');
   }
