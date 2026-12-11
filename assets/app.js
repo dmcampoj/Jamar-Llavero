@@ -15682,6 +15682,15 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
      repuestos (7.330) e insumos (722). Ninguno de los 661 que estan en una
      guia queda por fuera: el recorte no pierde nada del cruce. */
   var CATEGORIAS=['SOCIAL','DORMITORIO','ESTUDIO','EXTERIOR'];
+  /* Quedan repuestos colados dentro de esas categorias: una pieza suelta de un
+     centro de entretenimiento vive en ESTUDIO y una de una cama en DORMITORIO.
+     El maestro los marca en la sublinea con el prefijo "REP." (con punto): son
+     14 sublineas y 2.954 productos en todo el corte, de los cuales 55 caen
+     dentro de nuestras cuatro categorias.
+     El punto es imprescindible: sin el se llevaria por delante REPISA PARED y
+     REPISA INFANTIL, que son muebles de verdad y de hecho estan en el
+     portafolio de Disponibilidad Comercial. */
+  var SUB_REPUESTO=/^REP\./;
   var ESTADOS_PROD=[['A','A · Activo'],['N','N · Novedad'],
                     ['O','O · Obsoleto'],['T','T · Testeo']];
 
@@ -15779,6 +15788,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       var p=P[cod],est=s(p.estado).toUpperCase();
       if(est!=='A'&&est!=='N'&&est!=='O'&&est!=='T')return;
       if(CATEGORIAS.indexOf(s(p.cat).toUpperCase())<0)return;
+      if(SUB_REPUESTO.test(s(p.sub).toUpperCase()))return;
       var gs=porSku[cod]||[],mapa=enTienda[cod]||{},
           ts=Object.keys(mapa).map(function(k){return [k,mapa[k]]})
                .sort(function(a,b){return b[1]-a[1]});
