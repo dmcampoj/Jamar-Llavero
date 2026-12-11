@@ -7703,3 +7703,90 @@ table.v8400Resumen tr.emedia td .v8400Bar i{background:#f39c12}
 table.v8400Resumen tr.ebaja td .v8400Bar i{background:#ef4d5a}
 table.v8400Resumen tr.etransito td .v8400Bar i{background:#2f6bff}
 table.v8400Resumen tr.eagotado td .v8400Bar i{background:#8a94a6}
+
+
+/* ==== V86.500 · Dashboard de Visuals ==== */
+.v8500Card0 .cnum.n1{background:var(--brandGrad);color:#fff}
+.v8500Filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.v8500Filtros input,.v8500Filtros select{font:inherit;font-size:13px;border:1px solid var(--line2);
+  background:#f7f9fd;border-radius:10px;padding:8px 11px;color:var(--ink);outline:none;max-width:100%}
+.v8500Filtros input{min-width:0;flex:1 1 240px}
+.v8500Filtros select{max-width:220px}
+.v8500Filtros input:focus,.v8500Filtros select:focus{border-color:var(--brand)}
+.v8500Limpiar{appearance:none;border:1px solid var(--line2);background:#f7f9fd;font:inherit;
+  font-weight:700;font-size:12.5px;color:var(--brand2);padding:8px 14px;border-radius:10px;cursor:pointer}
+.v8500Limpiar:hover{background:#eef3ff;border-color:var(--brand)}
+.v8500Limpiar:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.v8500Excel{appearance:none;border:1px solid var(--line2);background:#f7f9fd;font:inherit;font-weight:700;
+  font-size:12px;color:var(--brand2);padding:7px 13px;border-radius:10px;cursor:pointer;margin-left:10px}
+.v8500Excel:hover{background:#eef3ff;border-color:var(--brand)}
+.v8500Excel:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+.v8500TablaWrap{overflow:auto;max-height:min(72vh,760px);border:1px solid var(--line);border-radius:12px}
+table.v8500Tabla{border-collapse:separate;border-spacing:0;width:100%;min-width:1280px}
+table.v8500Tabla th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);
+  text-align:left;padding:10px 12px;border-bottom:1px solid var(--line2);background:#fbfcff;
+  white-space:nowrap;position:sticky;top:0;z-index:3}
+/* Hay reglas viejas del legacy que le ponen z-index 12 a los thead; sin este
+   !important las filas pasan por encima del encabezado al bajar la tabla. */
+#content table.v8500Tabla thead th{z-index:12!important}
+table.v8500Tabla th[data-dv-col]{cursor:pointer;user-select:none}
+table.v8500Tabla th[data-dv-col]:hover{color:var(--ink2)}
+table.v8500Tabla th[data-dv-col].on{color:var(--brand2)}
+table.v8500Tabla th:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.v8500Ord{color:var(--mut2);font-size:10px}
+table.v8500Tabla th.on .v8500Ord{color:var(--brand)}
+table.v8500Tabla td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13px}
+table.v8500Tabla th.num,table.v8500Tabla td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.v8500Tabla tr.v8500Fila:hover td{background:#f7faff}
+td.v8500ColFoto,th.v8500ColFoto{width:62px}
+.v8500Cod{font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap}
+.v8500Nom{font-weight:700;font-size:13px;line-height:1.3}
+.v8500Sub{font-size:11.5px;color:var(--mut)}
+.v8500Nulo{color:var(--mut2)}
+.v8500Est{font-weight:800;font-size:12.5px;letter-spacing:.3px}
+.v8500Est.eA{color:#16a34a}
+.v8500Est.eN{color:#2f6bff}
+.v8500Est.eT{color:#b4770a}
+.v8500Est.eO{color:#8a94a6}
+.v8500Si{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;
+  background:#e7f7ed;color:#16a34a}
+.v8500Si.no{background:#ffecee;color:#ef4d5a}
+.v8500Chip{display:inline-block;background:#f7f9fd;border:1px solid var(--line2);border-radius:8px;
+  padding:2px 8px;font-size:11.5px;color:var(--ink2);margin:1px 4px 1px 0;max-width:190px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.v8500Chip.v8500Mas{color:var(--brand2);border-color:var(--brand);background:#eef3ff;cursor:pointer;max-width:none}
+.v8500Pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:20px;
+  font-size:11.5px;font-weight:700;white-space:nowrap;background:#eef3ff;color:var(--brand2)}
+.v8500Pill.esuper{background:#d8f3e3;color:#0b6b3a}
+.v8500Pill.ealta{background:#e7f7ed;color:#16a34a}
+.v8500Pill.emedia{background:#fff5e6;color:#b4770a}
+.v8500Pill.ebaja{background:#ffecee;color:#ef4d5a}
+.v8500Pill.etransito{background:#e9f0ff;color:#2f6bff}
+.v8500Pill.eagotado{background:#f2f4f8;color:#6b7280}
+.v8500Tiendas{appearance:none;border:1px solid var(--line2);background:#f7f9fd;font:inherit;font-size:12px;
+  font-weight:700;color:var(--brand2);padding:4px 10px;border-radius:9px;cursor:pointer;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.v8500Tiendas:hover{background:#eef3ff;border-color:var(--brand)}
+.v8500Tiendas:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.v8500Tiendas.cero{color:var(--mut2);background:transparent;cursor:default}
+.v8500Detalle td{background:#f9fbff;padding:0}
+/* El detalle se queda pegado a la izquierda y envuelve en varias filas: las 22
+   tiendas se ven de una, sin arrastrar la tabla de lado. */
+.v8500DetalleCaja{position:sticky;left:0;padding:14px 16px;box-sizing:border-box}
+.v8500DetalleTit{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin-bottom:8px}
+.v8500Tags{display:flex;flex-wrap:wrap;gap:7px}
+.v8500Tag{border:1px solid #cdebd8;background:#e7f7ed;color:#13662f;border-radius:9px;
+  padding:5px 10px;font-size:11.5px}
+.v8500Tag.v8500TagG{border-color:#c3d6ff;background:#eef3ff;color:var(--brand2);font-weight:600}
+.v8500Vacio{text-align:center;color:var(--mut);padding:28px}
+.v8500Pie{display:flex;align-items:center;gap:12px;justify-content:center;margin-top:12px;
+  font-size:12px;color:var(--mut)}
+.v8500Pie button{appearance:none;border:1px solid var(--line2);background:#f7f9fd;font:inherit;
+  font-weight:700;font-size:12px;color:var(--brand2);padding:7px 14px;border-radius:10px;cursor:pointer}
+.v8500Pie button:hover{background:#eef3ff;border-color:var(--brand)}
+
+@media(max-width:700px){
+  .v8500TablaWrap{max-height:none}
+  .v8500Filtros select{max-width:none;flex:1 1 150px}
+}

@@ -15639,3 +15639,574 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(instalar,2800)},{once:true});
   else setTimeout(instalar,2800);
 })();
+
+
+/* ==== llaveroV86500DashboardVisuals ==== */
+/* V86.500 · Modulo "Dashboard de Visuals".
+   Es externo al modulo de Ambientes: no toca guias ni montajes, solo cruza el
+   portafolio contra ellas para que quien arma los ambientes vea, producto por
+   producto, si tiene guia y con que disponibilidad llegaria a montarse.
+
+   Todo sale del corte del dia, sin archivos aparte:
+     - DB.P   portafolio: nombre, foto, categoria, linea, sublinea, estado,
+              surtido, matriz de surtido, CORE/COMPLEMENTO, dispEstado (la
+              etiqueta de Disponibilidad Comercial) y dispCendis.
+     - DB.G   las guias de exhibicion. Cada posicion trae el SKU en el tercer
+              campo; un producto "tiene guia" si aparece en alguna.
+     - DB.S   inventario por tienda: existencia y unidades en orden de compra.
+
+   Se muestran los productos de estado A, N, O y T. Los D quedan fuera porque
+   son los dados de baja y no se montan.
+
+   Lo que NO trae todavia: las tarjetas de brechas y los KPIs. Se dejaron para
+   una segunda entrega a pedido del usuario (11/12/2026); el cruce que las
+   alimenta ya esta hecho en indice(). */
+(function(){
+  'use strict';
+  var IDX=null,TOPE=100,mostrar=TOPE,abierta='';
+  var orden={col:'cod',dir:'asc'};
+  var filtro={q:'',cat:'',lin:'',sub:'',guia:'',queGuia:'',estado:'',
+              matriz:'',disp:'',cc:'',tienda:'',surtido:''};
+
+  var ESTADOS_DISP=[
+    {k:'SUPER DISPONIBLE',t:'Súper disponible',c:'super',r:6},
+    {k:'ALTA',t:'Dispo alta',c:'alta',r:5},
+    {k:'MEDIA',t:'Dispo media',c:'media',r:4},
+    {k:'BAJA',t:'Baja',c:'baja',r:3},
+    {k:'EN TRANSITO',t:'En tránsito',c:'transito',r:2},
+    {k:'AGOTADO',t:'Agotado',c:'agotado',r:1}
+  ];
+  var MATRIZ=['ESTRELLA','IMAGEN','PROTECTOR DE TERRENO','INTERROGANTE'];
+  var ESTADOS_PROD=[['A','A · Activo'],['N','N · Novedad'],
+                    ['O','O · Obsoleto'],['T','T · Testeo']];
+
+  function s(v){return v==null?'':String(v)}
+  function esc(v){return s(v).replace(/[&<>"]/g,function(c){
+    return c==='&'?'&amp;':c==='<'?'&lt;':c==='>'?'&gt;':'&quot;';})}
+  function n(v){var x=Number(v);return isFinite(x)?x:0}
+  function fInt(v){try{return n(v).toLocaleString('es-CO')}catch(_){return String(n(v))}}
+  function norm(v){
+    var t=s(v).toLowerCase();
+    try{t=t.normalize('NFD').replace(/[̀-ͯ]/g,'')}catch(_){}
+    return t;
+  }
+  function info(k){
+    var e=s(k).toUpperCase();
+    for(var i=0;i<ESTADOS_DISP.length;i++)if(ESTADOS_DISP[i].k===e)return ESTADOS_DISP[i];
+    return ESTADOS_DISP[ESTADOS_DISP.length-1];
+  }
+
+  /* ---------- lectura del corte ---------- */
+  function raiz(){try{return (typeof DB!=='undefined'&&DB)?DB:null}catch(_){return null}}
+  function portafolio(){
+    var r=raiz();
+    if(r&&r.P)return r.P;
+    try{if(typeof P!=='undefined'&&P)return P}catch(_){}
+    return null;
+  }
+  function guiasCorte(){
+    var r=raiz();
+    return (r&&Array.isArray(r.G))?r.G:[];
+  }
+  function tiendas(){
+    var r=raiz();
+    if(r&&r.S)return r.S;
+    try{if(typeof S!=='undefined'&&S)return S}catch(_){}
+    return {};
+  }
+  function nombreTienda(cod){
+    var t=tiendas()[cod];
+    return (t&&s(t.name))||s(cod);
+  }
+  function imagen(cod){
+    try{return typeof imageThumb==='function'?imageThumb(cod,'sm'):''}catch(_){return ''}
+  }
+
+  /* ---------- el cruce ---------- */
+  /* Se arma una sola vez por corte: 20.000 productos contra 162 guias es
+     trabajo de sobra para repetirlo en cada tecla del buscador. */
+  function indice(){
+    if(IDX)return IDX;
+    var P=portafolio();
+    if(!P)return null;
+
+    var porSku={},nombreGuia={};
+    guiasCorte().forEach(function(g){
+      var gc=s(g&&g[0]);
+      if(!gc)return;
+      nombreGuia[gc]={n:s(g&&g[1])||gc,cat:s(g&&g[2])};
+      (Array.isArray(g&&g[3])?g[3]:[]).forEach(function(p){
+        var sku=s(p&&p[2]);
+        if(!sku)return;
+        if(!porSku[sku])porSku[sku]=[];
+        if(porSku[sku].indexOf(gc)<0)porSku[sku].push(gc);
+      });
+    });
+
+    var enTienda={},oc={},St=tiendas();
+    Object.keys(St).forEach(function(cod){
+      (St[cod].inventario||[]).forEach(function(fila){
+        var c=s(fila&&fila.codigo);
+        if(!c)return;
+        if(n(fila.stock)>0){
+          if(!enTienda[c])enTienda[c]=[];
+          if(enTienda[c].indexOf(cod)<0)enTienda[c].push(cod);
+        }
+        oc[c]=n(oc[c])+n(fila.unidadesOC);
+      });
+    });
+
+    var filas=[],huerfanos=[];
+    Object.keys(P).forEach(function(cod){
+      var p=P[cod],est=s(p.estado).toUpperCase();
+      if(est!=='A'&&est!=='N'&&est!=='O'&&est!=='T')return;
+      var gs=porSku[cod]||[],ts=enTienda[cod]||[];
+      filas.push({
+        cod:cod,nombre:s(p.n),cat:s(p.cat),lin:s(p.lin),sub:s(p.sub),
+        cc:s(p.cc),est:est,sur:s(p.surtido),mat:s(p.matriz),
+        g:gs,nG:gs.length,t:ts,nT:ts.length,
+        de:s(p.dispEstado).toUpperCase()||'AGOTADO',
+        rank:info(p.dispEstado).r,
+        cen:(p.dispCendis==null?null:n(p.dispCendis)),
+        oc:Math.round(n(oc[cod])),
+        buscar:norm(cod+' '+s(p.n))
+      });
+    });
+    Object.keys(porSku).forEach(function(sku){
+      if(!P[sku])huerfanos.push(sku);
+    });
+
+    IDX={filas:filas,guias:nombreGuia,huerfanos:huerfanos,
+         nPortafolio:Object.keys(P).length};
+    return IDX;
+  }
+  function limpiarCache(){IDX=null}
+
+  /* ---------- filtro y orden ---------- */
+  function filtradas(){
+    var ix=indice();
+    if(!ix)return [];
+    var q=norm(filtro.q);
+    return ix.filas.filter(function(f){
+      if(q&&f.buscar.indexOf(q)<0)return false;
+      if(filtro.cat&&f.cat!==filtro.cat)return false;
+      if(filtro.lin&&f.lin!==filtro.lin)return false;
+      if(filtro.sub&&f.sub!==filtro.sub)return false;
+      if(filtro.guia==='si'&&!f.nG)return false;
+      if(filtro.guia==='no'&&f.nG)return false;
+      if(filtro.queGuia&&f.g.indexOf(filtro.queGuia)<0)return false;
+      if(filtro.estado&&f.est!==filtro.estado)return false;
+      if(filtro.matriz&&f.mat!==filtro.matriz)return false;
+      if(filtro.disp&&f.de!==filtro.disp)return false;
+      if(filtro.cc&&f.cc!==filtro.cc)return false;
+      if(filtro.tienda==='si'&&!f.nT)return false;
+      if(filtro.tienda==='no'&&f.nT)return false;
+      if(filtro.surtido&&f.sur!==filtro.surtido)return false;
+      return true;
+    });
+  }
+  function ordenadas(a){
+    var c=orden.col,d=orden.dir==='asc'?1:-1;
+    return a.slice().sort(function(x,y){
+      var vx=x[c],vy=y[c];
+      /* Un producto sin dato en CENDIS no es lo mismo que uno en cero: se
+         manda al final en los dos sentidos del orden. */
+      if(c==='cen'){vx=(vx==null?-1:vx);vy=(vy==null?-1:vy)}
+      if(typeof vx==='string'||typeof vy==='string'){
+        var r=s(vx).localeCompare(s(vy),'es');
+        return r?r*d:s(x.cod).localeCompare(s(y.cod),'es');
+      }
+      if(vx===vy)return s(x.cod).localeCompare(s(y.cod),'es');
+      return (vx<vy?-1:1)*d;
+    });
+  }
+
+  /* ---------- filtros dependientes ---------- */
+  function unicos(campo,base){
+    var set={},out=[];
+    base.forEach(function(f){if(f[campo]&&!set[f[campo]]){set[f[campo]]=1;out.push(f[campo])}});
+    return out.sort(function(a,b){return a.localeCompare(b,'es')});
+  }
+  function opciones(sel,lista,todos,valor){
+    if(!sel)return;
+    sel.innerHTML='<option value="">'+esc(todos)+'</option>'+lista.map(function(x){
+      return '<option value="'+esc(x)+'">'+esc(x)+'</option>';
+    }).join('');
+    sel.value=valor||'';
+  }
+  function pintarFiltros(){
+    var ix=indice();
+    if(!ix)return;
+    var todas=ix.filas;
+    opciones(document.getElementById('v8500FCat'),unicos('cat',todas),'Todas las categorías',filtro.cat);
+    var baseL=filtro.cat?todas.filter(function(f){return f.cat===filtro.cat}):todas;
+    opciones(document.getElementById('v8500FLin'),unicos('lin',baseL),'Todas las líneas',filtro.lin);
+    var baseS=filtro.lin?baseL.filter(function(f){return f.lin===filtro.lin}):baseL;
+    opciones(document.getElementById('v8500FSub'),unicos('sub',baseS),'Todas las sublíneas',filtro.sub);
+    opciones(document.getElementById('v8500FSur'),unicos('sur',todas),'Todo el surtido',filtro.surtido);
+  }
+
+  /* ---------- pintado ---------- */
+  function celdaGuias(f){
+    var ix=indice();
+    if(!f.nG)return '<span class="v8500Nulo">—</span>';
+    var v=f.g.slice(0,2).map(function(g){
+      var nom=(ix.guias[g]&&ix.guias[g].n)||g;
+      return '<span class="v8500Chip" title="'+esc(nom)+'">'+esc(nom)+'</span>';
+    }).join('');
+    if(f.nG>2)v+='<span class="v8500Chip v8500Mas">+'+(f.nG-2)+'</span>';
+    return v;
+  }
+  function filaHtml(f){
+    var e=info(f.de),
+        cen=(f.cen==null)?'<span class="v8500Nulo">—</span>':fInt(Math.max(0,f.cen)),
+        oc=f.oc?fInt(f.oc):'<span class="v8500Nulo">0</span>',
+        titEst='';
+    for(var i=0;i<ESTADOS_PROD.length;i++)if(ESTADOS_PROD[i][0]===f.est)titEst=ESTADOS_PROD[i][1];
+    return '<tr class="v8500Fila" data-dv-code="'+esc(f.cod)+'">'
+      +'<td class="v8500ColFoto">'+imagen(f.cod)+'</td>'
+      +'<td class="v8500Cod">'+esc(f.cod)+'</td>'
+      +'<td><div class="v8500Nom">'+esc(f.nombre)+'</div>'
+        +'<div class="v8500Sub">'+esc(f.cat)+' · '+esc(f.lin)+' · '+esc(f.sub)+' · '+esc(f.cc)+'</div></td>'
+      +'<td><span class="v8500Est e'+esc(f.est)+'" title="'+esc(titEst||f.est)+'">'+esc(f.est)+'</span></td>'
+      +'<td>'+esc(f.mat||'—')+'<div class="v8500Sub">'+esc(f.sur)+'</div></td>'
+      +'<td><span class="v8500Si'+(f.nG?'':' no')+'">'+(f.nG?'Sí':'No')+'</span></td>'
+      +'<td>'+celdaGuias(f)+'</td>'
+      +'<td><span class="v8500Pill e'+e.c+'">'+esc(e.t)+'</span></td>'
+      +'<td class="num">'+cen+'</td>'
+      +'<td class="num">'+oc+'</td>'
+      +'<td class="num"><button class="v8500Tiendas'+(f.nT?'':' cero')+'" type="button"'
+        +(f.nT?'':' disabled')+'>'+(f.nT?fInt(f.nT)+' ▸':'0')+'</button></td>'
+      +'</tr>';
+  }
+  function detalleHtml(f){
+    var ix=indice(),
+        ts=f.t.map(function(k){
+          return '<span class="v8500Tag">'+esc(nombreTienda(k))+'</span>';
+        }).join(''),
+        gs=f.g.map(function(k){
+          var g=ix.guias[k]||{};
+          return '<span class="v8500Tag v8500TagG">'+esc(g.n||k)
+            +(g.cat?' · '+esc(g.cat):'')+'</span>';
+        }).join('');
+    return '<tr class="v8500Detalle"><td colspan="11"><div class="v8500DetalleCaja">'
+      +'<div class="v8500DetalleTit">Tiendas con existencia ('+fInt(f.nT)+')</div>'
+      +'<div class="v8500Tags">'+(ts||'<span class="v8500Nulo">No hay unidades en ninguna tienda.</span>')+'</div>'
+      +(f.nG?'<div class="v8500DetalleTit" style="margin-top:14px">Guías en las que está ('+fInt(f.nG)+')</div>'
+        +'<div class="v8500Tags">'+gs+'</div>':'')
+      +'</div></td></tr>';
+  }
+  function pintarTabla(){
+    var cuerpo=document.getElementById('v8500Cuerpo');
+    if(!cuerpo)return;
+    var todas=ordenadas(filtradas()),vis=todas.slice(0,mostrar);
+    if(!todas.length){
+      cuerpo.innerHTML='<tr><td colspan="11" class="v8500Vacio">Ningún producto cumple estos filtros.</td></tr>';
+    }else{
+      cuerpo.innerHTML=vis.map(function(f){
+        return filaHtml(f)+(abierta===f.cod?detalleHtml(f):'');
+      }).join('');
+    }
+    var conG=0;
+    todas.forEach(function(f){if(f.nG)conG++});
+    var cuenta=document.getElementById('v8500Cuenta');
+    if(cuenta)cuenta.textContent=fInt(todas.length)+' productos · '+fInt(conG)+' con guía · '
+      +fInt(todas.length-conG)+' sin guía';
+    var pie=document.getElementById('v8500Pie');
+    if(pie){
+      pie.innerHTML='<span>Mostrando '+fInt(vis.length)+' de '+fInt(todas.length)+'</span>'
+        +(vis.length<todas.length?'<button type="button" id="v8500Mas">Ver '+TOPE+' más</button>':'');
+    }
+    pintarCabecera();
+  }
+  function pintarCabecera(){
+    var tr=document.getElementById('v8500Cab');
+    if(!tr)return;
+    Array.prototype.forEach.call(tr.querySelectorAll('th[data-dv-col]'),function(th){
+      var col=th.getAttribute('data-dv-col'),on=(orden.col===col),
+          fl=th.querySelector('.v8500Ord');
+      th.classList.toggle('on',on);
+      if(fl)fl.textContent=on?(orden.dir==='asc'?'▲':'▼'):'↕';
+    });
+  }
+
+  /* ---------- la vista ---------- */
+  function panel(){
+    var ix=indice(),
+        ops=ESTADOS_DISP.map(function(e){
+          return '<option value="'+esc(e.k)+'">'+esc(e.t)+'</option>';
+        }).join(''),
+        opm=MATRIZ.map(function(m){
+          return '<option value="'+esc(m)+'">'+esc(m)+'</option>';
+        }).join(''),
+        ope=ESTADOS_PROD.map(function(e){
+          return '<option value="'+esc(e[0])+'">'+esc(e[1])+'</option>';
+        }).join(''),
+        gs=Object.keys(ix.guias).sort(function(a,b){
+          return s(ix.guias[a].n).localeCompare(s(ix.guias[b].n),'es');
+        }),
+        opg=gs.map(function(g){
+          return '<option value="'+esc(g)+'">'+esc(ix.guias[g].n||g)+'</option>';
+        }).join('');
+
+    function th(col,txt,num){
+      return '<th'+(num?' class="num"':'')+' data-dv-col="'+esc(col)+'" tabindex="0" role="button">'
+        +esc(txt)+' <span class="v8500Ord">↕</span></th>';
+    }
+    return '<div class="card v8500Card0"><div class="chead">'
+      +'<div class="cnum n1">◳</div><div><div class="tt">Dashboard de Visuals</div>'
+      +'<div class="ds">El portafolio cruzado contra las '+fInt(gs.length)+' guías de exhibición: '
+      +'qué producto tiene guía, en cuáles está, y con qué disponibilidad llega a montarse el ambiente. '
+      +fInt(ix.filas.length)+' productos de estado A, N, O y T.</div></div>'
+      +'<div class="rt"><span id="v8500Cuenta"></span>'
+      +'<button class="v8500Excel" type="button" id="v8500Excel" title="Descargar en Excel lo que se ve con los filtros de arriba">⬇ Excel</button>'
+      +'</div></div></div>'
+
+      +'<div class="card"><div class="chead"><div><div class="tt">Filtros</div>'
+      +'<div class="ds">El buscador va filtrando mientras escribes, por código o por nombre</div></div></div>'
+      +'<div class="cbody"><div class="v8500Filtros">'
+      +'<input id="v8500Q" type="search" placeholder="Buscar por código o nombre…" aria-label="Buscar por código o nombre">'
+      +'<select id="v8500FCat" aria-label="Categoría"></select>'
+      +'<select id="v8500FLin" aria-label="Línea"></select>'
+      +'<select id="v8500FSub" aria-label="Sublínea"></select>'
+      +'<select id="v8500FGuia" aria-label="Tiene guías"><option value="">Con y sin guía</option>'
+        +'<option value="si">Solo con guía</option><option value="no">Solo sin guía</option></select>'
+      +'<select id="v8500FQueGuia" aria-label="Guía"><option value="">Todas las guías</option>'+opg+'</select>'
+      +'<select id="v8500FEstado" aria-label="Estado"><option value="">Todos los estados</option>'+ope+'</select>'
+      +'<select id="v8500FMatriz" aria-label="Tipo de surtido"><option value="">Todo tipo de surtido</option>'+opm+'</select>'
+      +'<select id="v8500FDisp" aria-label="Disponibilidad comercial"><option value="">Toda la disponibilidad</option>'+ops+'</select>'
+      +'<select id="v8500FCc" aria-label="Clasificación"><option value="">Core y complemento</option>'
+        +'<option value="CORE">Core</option><option value="COMPLEMENTO">Complemento</option></select>'
+      +'<select id="v8500FTienda" aria-label="Está en tiendas"><option value="">Esté o no en tiendas</option>'
+        +'<option value="si">Con existencia en tienda</option>'
+        +'<option value="no">Sin existencia en ninguna</option></select>'
+      +'<select id="v8500FSur" aria-label="Surtido"></select>'
+      +'<button class="v8500Limpiar" type="button" id="v8500Limpiar">Limpiar filtros</button>'
+      +'</div></div></div>'
+
+      +'<div class="card"><div class="chead"><div><div class="tt">Productos</div>'
+      +'<div class="ds">Toca el encabezado de una columna para ordenar, y el número de tiendas '
+      +'para ver cuáles son</div></div></div>'
+      +'<div class="cbody"><div class="v8500TablaWrap"><table class="v8500Tabla"><thead><tr id="v8500Cab">'
+      +'<th class="v8500ColFoto">Foto</th>'
+      +th('cod','Código')
+      +th('nombre','Nombre')
+      +th('est','Estado')
+      +th('mat','Surtido')
+      +th('nG','Tiene guías')
+      +'<th>A qué guías pertenece</th>'
+      +th('rank','Disponibilidad comercial')
+      +th('cen','Disponibilidad hoy',true)
+      +th('oc','OC',true)
+      +th('nT','Tiendas',true)
+      +'</tr></thead><tbody id="v8500Cuerpo"></tbody></table></div>'
+      +'<div class="v8500Pie" id="v8500Pie"></div></div></div>';
+  }
+
+  function render(){
+    var c=document.getElementById('content');
+    if(!c)return;
+    if(!indice()){
+      c.innerHTML='<div class="card"><div class="chead"><div class="cnum n2">!</div><div>'
+        +'<div class="tt">Dashboard de Visuals</div>'
+        +'<div class="ds">El corte del día todavía no está cargado.</div></div></div></div>';
+      return;
+    }
+    c.innerHTML=panel();
+    pintarFiltros();
+    sincronizar();
+    mostrar=TOPE;
+    pintarTabla();
+    enlazar();
+  }
+  function sincronizar(){
+    var v={v8500Q:filtro.q,v8500FGuia:filtro.guia,v8500FQueGuia:filtro.queGuia,
+           v8500FEstado:filtro.estado,v8500FMatriz:filtro.matriz,v8500FDisp:filtro.disp,
+           v8500FCc:filtro.cc,v8500FTienda:filtro.tienda};
+    Object.keys(v).forEach(function(id){
+      var e=document.getElementById(id);
+      if(e)e.value=v[id]||'';
+    });
+  }
+  function limpiarFiltros(){
+    filtro={q:'',cat:'',lin:'',sub:'',guia:'',queGuia:'',estado:'',
+            matriz:'',disp:'',cc:'',tienda:'',surtido:''};
+    abierta='';
+    pintarFiltros();
+    sincronizar();
+    mostrar=TOPE;
+    pintarTabla();
+  }
+  function ordenar(col){
+    if(orden.col===col)orden.dir=(orden.dir==='asc'?'desc':'asc');
+    else{orden.col=col;orden.dir=(col==='cod'||col==='nombre'||col==='est'||col==='mat')?'asc':'desc'}
+    mostrar=TOPE;
+    pintarTabla();
+  }
+
+  var MAPA={v8500FCat:'cat',v8500FLin:'lin',v8500FSub:'sub',v8500FGuia:'guia',
+            v8500FQueGuia:'queGuia',v8500FEstado:'estado',v8500FMatriz:'matriz',
+            v8500FDisp:'disp',v8500FCc:'cc',v8500FTienda:'tienda',v8500FSur:'surtido'};
+  function enlazar(){
+    var cont=document.getElementById('content');
+    if(!cont||cont.__v8500)return;
+    cont.addEventListener('click',function(ev){
+      if(!activo())return;
+      var t=ev.target;
+      if(t.closest&&t.closest('#v8500Limpiar')){limpiarFiltros();return}
+      if(t.closest&&t.closest('#v8500Mas')){mostrar+=TOPE;pintarTabla();return}
+      if(t.closest&&t.closest('#v8500Excel')){exportar();return}
+      var tb=t.closest?t.closest('.v8500Tiendas:not(.cero)'):null;
+      if(tb){
+        var tr=tb.closest('tr'),cod=tr?s(tr.getAttribute('data-dv-code')):'';
+        abierta=(abierta===cod)?'':cod;
+        pintarTabla();
+        return;
+      }
+      var mas=t.closest?t.closest('.v8500Mas'):null;
+      if(mas){
+        var fr=mas.closest('tr'),c2=fr?s(fr.getAttribute('data-dv-code')):'';
+        abierta=(abierta===c2)?'':c2;
+        pintarTabla();
+        return;
+      }
+      var th=t.closest?t.closest('th[data-dv-col]'):null;
+      if(th){ordenar(s(th.getAttribute('data-dv-col')));return}
+    });
+    cont.addEventListener('keydown',function(ev){
+      if(!activo())return;
+      if(ev.key!=='Enter'&&ev.key!==' ')return;
+      var th=ev.target.closest?ev.target.closest('th[data-dv-col]'):null;
+      if(!th)return;
+      ev.preventDefault();
+      ordenar(s(th.getAttribute('data-dv-col')));
+    });
+    cont.addEventListener('input',function(ev){
+      if(!activo())return;
+      if(ev.target&&ev.target.id==='v8500Q'){
+        filtro.q=ev.target.value;
+        abierta='';
+        mostrar=TOPE;
+        pintarTabla();
+      }
+    });
+    cont.addEventListener('change',function(ev){
+      if(!activo())return;
+      var id=ev.target&&ev.target.id,campo=MAPA[id];
+      if(!campo)return;
+      /* Al cambiar una de las tres encadenadas, las de abajo se sueltan: si no,
+         queda una sublinea que ya no pertenece a la linea nueva y la tabla
+         sale vacia. */
+      if(id==='v8500FCat'){filtro.cat=ev.target.value;filtro.lin='';filtro.sub='';pintarFiltros()}
+      else if(id==='v8500FLin'){filtro.lin=ev.target.value;filtro.sub='';pintarFiltros()}
+      else filtro[campo]=ev.target.value;
+      abierta='';
+      mostrar=TOPE;
+      pintarTabla();
+    });
+    cont.__v8500=true;
+  }
+  function activo(){
+    try{return (typeof VIEW!=='undefined'&&VIEW==='dashvisuals')}catch(_){return false}
+  }
+
+  /* ---------- Excel ---------- */
+  function exportar(){
+    var ix=indice();
+    if(!ix||!window.XLSX)return;
+    var filas=ordenadas(filtradas()),
+        datos=[['CODIGO','NOMBRE','CATEGORIA','LINEA','SUBLINEA','CLASIFICACION','ESTADO',
+                'SURTIDO','TIPO DE SURTIDO','TIENE GUIAS','GUIAS','DISPONIBILIDAD COMERCIAL',
+                'DISPONIBILIDAD HOY','EN OC','TIENDAS','CUALES TIENDAS']];
+    filas.forEach(function(f){
+      datos.push([f.cod,f.nombre,f.cat,f.lin,f.sub,f.cc,f.est,f.sur,f.mat,
+        f.nG?'SI':'NO',
+        f.g.map(function(g){return (ix.guias[g]&&ix.guias[g].n)||g}).join(' | '),
+        info(f.de).t,
+        (f.cen==null?'':Math.max(0,f.cen)),
+        f.oc,f.nT,
+        f.t.map(function(k){return nombreTienda(k)}).join(' | ')]);
+    });
+    var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(datos);
+    ws['!cols']=[{wch:12},{wch:44},{wch:18},{wch:18},{wch:22},{wch:14},{wch:9},
+                 {wch:15},{wch:22},{wch:12},{wch:46},{wch:20},{wch:18},{wch:10},
+                 {wch:9},{wch:50}];
+    XLSX.utils.book_append_sheet(wb,ws,'Visuals');
+    var f='Dashboard_Visuals';
+    try{
+      var r=raiz();
+      if(r&&r.meta&&r.meta.fecha)f+='_'+s(r.meta.fecha);
+    }catch(_){}
+    XLSX.writeFile(wb,f+'.xlsx');
+  }
+
+  /* ---------- menu lateral ---------- */
+  function agregarMenu(){
+    var nav=document.getElementById('nav');
+    if(!nav||nav.querySelector('a[data-v="dashvisuals"]'))return;
+    var ancla=nav.querySelector('a[data-v="superdisponible"]')
+           ||nav.querySelector('a[data-v="markdown"]');
+    var a=document.createElement('a');
+    a.setAttribute('data-v','dashvisuals');
+    a.innerHTML='<span class="ic">◳</span> Dashboard de Visuals';
+    a.title='Dashboard de Visuals';
+    if(ancla&&ancla.parentNode)ancla.parentNode.insertBefore(a,ancla.nextSibling);
+    else nav.appendChild(a);
+    a.addEventListener('click',function(){
+      try{if(typeof isAuthenticated==='function'&&!isAuthenticated()){
+        if(typeof openLeaderModal==='function')openLeaderModal(true);
+        return;
+      }}catch(_){}
+      try{if(typeof setActiveNav==='function')setActiveNav('dashvisuals')}catch(_){}
+      try{window.setView('dashvisuals')}catch(_){}
+      var side=document.getElementById('side');
+      if(side)side.classList.remove('open');
+    });
+  }
+
+  /* ---------- enganche a setView ---------- */
+  function engancharSetView(){
+    if(typeof window.setView!=='function'||window.setView.__v8500)return;
+    var orig=window.setView;
+    var envuelto=function(v){
+      if(v==='dashvisuals'){
+        try{if(typeof isAuthenticated==='function'&&!isAuthenticated())return}catch(_){}
+        try{VIEW='dashvisuals'}catch(_){}
+        try{window.VIEW='dashvisuals'}catch(_){}
+        try{document.body.dataset.v8620View='dashvisuals'}catch(_){}
+        render();
+        return;
+      }
+      return orig.apply(this,arguments);
+    };
+    envuelto.__v8500=true;
+    window.setView=envuelto;
+    try{setView=envuelto}catch(_){}
+  }
+
+  function vigilar(){
+    engancharSetView();
+    agregarMenu();
+  }
+  function instalar(){
+    if(typeof window.setView!=='function'||!portafolio()){
+      setTimeout(instalar,300);
+      return;
+    }
+    engancharSetView();
+    agregarMenu();
+    setInterval(vigilar,900);
+    var ix=indice();
+    console.info('LLAVERO V86.500 · Dashboard de Visuals · '+fInt(ix.filas.length)
+      +' productos activos · '+fInt(Object.keys(ix.guias).length)+' guías · '
+      +fInt(ix.huerfanos.length)+' SKU de guía fuera del portafolio');
+  }
+  window.LlaveroDashboardVisuals={
+    datos:function(){return indice()},
+    excel:exportar,
+    recargar:function(){limpiarCache();if(activo())render()},
+    abrir:function(){try{window.setView('dashvisuals')}catch(_){}}
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(instalar,2800)},{once:true});
+  else setTimeout(instalar,2800);
+})();
