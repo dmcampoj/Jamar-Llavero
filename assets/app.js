@@ -15677,6 +15677,11 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     {k:'AGOTADO',t:'Agotado',c:'agotado',r:1}
   ];
   var MATRIZ=['ESTRELLA','IMAGEN','PROTECTOR DE TERRENO','INTERROGANTE'];
+  /* El modulo es de ambientes, asi que solo mira las categorias que se montan.
+     Deja por fuera 8.179 productos del corte del 10/12/2026, casi todos
+     repuestos (7.330) e insumos (722). Ninguno de los 661 que estan en una
+     guia queda por fuera: el recorte no pierde nada del cruce. */
+  var CATEGORIAS=['SOCIAL','DORMITORIO','ESTUDIO','EXTERIOR'];
   var ESTADOS_PROD=[['A','A · Activo'],['N','N · Novedad'],
                     ['O','O · Obsoleto'],['T','T · Testeo']];
 
@@ -15773,6 +15778,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
     Object.keys(P).forEach(function(cod){
       var p=P[cod],est=s(p.estado).toUpperCase();
       if(est!=='A'&&est!=='N'&&est!=='O'&&est!=='T')return;
+      if(CATEGORIAS.indexOf(s(p.cat).toUpperCase())<0)return;
       var gs=porSku[cod]||[],mapa=enTienda[cod]||{},
           ts=Object.keys(mapa).map(function(k){return [k,mapa[k]]})
                .sort(function(a,b){return b[1]-a[1]});
@@ -16008,7 +16014,9 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<div class="cnum n1">◳</div><div><div class="tt">Dashboard de Visuals</div>'
       +'<div class="ds">El portafolio cruzado contra las '+fInt(gs.length)+' guías de exhibición: '
       +'qué producto tiene guía, en cuáles está, y con qué disponibilidad llega a montarse el ambiente. '
-      +fInt(ix.filas.length)+' productos de estado A, N, O y T.</div></div>'
+      +fInt(ix.filas.length)+' productos de estado A, N, O y T en '
+      +esc(CATEGORIAS.slice(0,-1).join(', '))+' y '+esc(CATEGORIAS[CATEGORIAS.length-1])
+      +'.</div></div>'
       +'<div class="rt"><span id="v8500Cuenta"></span>'
       +'<button class="v8500Excel" type="button" id="v8500Excel" title="Descargar en Excel lo que se ve con los filtros de arriba">⬇ Excel</button>'
       +'</div></div></div>'
