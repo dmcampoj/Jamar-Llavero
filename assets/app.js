@@ -15666,7 +15666,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   var IDX=null,TOPE=100,mostrar=TOPE,abierta='';
   var orden={col:'nombre',dir:'asc'};
   var filtro={q:'',cat:'',lin:'',sub:'',guia:'',queGuia:'',estado:'',
-              matriz:'',disp:'',cc:'',tienda:'',surtido:''};
+              matriz:'',disp:'',cc:'',tienda:'',surtido:'',foco:''};
 
   var ESTADOS_DISP=[
     {k:'SUPER DISPONIBLE',t:'Súper disponible',c:'super',r:6},
@@ -15691,8 +15691,62 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
      REPISA INFANTIL, que son muebles de verdad y de hecho estan en el
      portafolio de Disponibilidad Comercial. */
   var SUB_REPUESTO=/^REP\./;
-  var ESTADOS_PROD=[['A','A · Activo'],['N','N · Novedad'],
-                    ['O','O · Obsoleto'],['T','T · Testeo']];
+  var ESTADOS_PROD=[['A','A · Activo'],['N','N · Inactivo'],
+                    ['O','O · Novedad'],['T','T · Testeo']];
+
+  /* ---------- los focos: cada cifra de un KPI filtra la tabla ----------
+     Dos preguntas distintas, que son las dos brechas:
+       crear*  -> producto que NO esta en ninguna guia y deberia estar.
+                  El orden lo fijo Visuals: primero novedad y testeo, luego
+                  estrella, luego imagen, y dentro de cada nivel core antes
+                  que complemento. Los niveles no se solapan a proposito: una
+                  novedad que ademas es estrella cuenta solo en el nivel 1,
+                  para que la suma sea una cola de trabajo y no tres listas
+                  con los mismos productos repetidos.
+       act*    -> producto que YA esta en una guia pero hoy no se puede
+                  montar. Lo que cambia segun el estado no es si hay que
+                  actualizar, sino que hacer: el inactivo se reemplaza porque
+                  no vuelve, el vivo se repone.
+     AGOTADO en la matriz de Abastecimiento significa cero unidades Y sin OC;
+     si hay OC la etiqueta es EN TRANSITO. Por eso un agotado nunca "ya viene":
+     nadie lo ha pedido. */
+  var HAY_DISP=['SUPER DISPONIBLE','ALTA','MEDIA','BAJA'];
+  function conDisp(x){return HAY_DISP.indexOf(x.de)>=0}
+  var FOCOS=[
+    {k:'crear1',g:'crear',t:'Novedad y testeo',
+     ds:'Producto nuevo o en prueba que todavía no está en ninguna guía',
+     f:function(x){return !x.nG&&(x.est==='O'||x.est==='T')}},
+    {k:'crear2',g:'crear',t:'Estrella',
+     ds:'Estrella sin guía, descontando los que ya cuentan como novedad o testeo',
+     f:function(x){return !x.nG&&x.est!=='O'&&x.est!=='T'&&x.mat==='ESTRELLA'}},
+    {k:'crear3',g:'crear',t:'Imagen',
+     ds:'Imagen sin guía, descontando los que ya cuentan en los niveles de arriba',
+     f:function(x){return !x.nG&&x.est!=='O'&&x.est!=='T'&&x.mat==='IMAGEN'}},
+
+    {k:'act1',g:'act',t:'Reemplazar',tono:'rojo',
+     ds:'Inactivo y agotado: ese producto no vuelve, hay que cambiarlo por otro',
+     f:function(x){return !!x.nG&&x.est==='N'&&x.de==='AGOTADO'}},
+    {k:'act2',g:'act',t:'Reponer o reemplazar',tono:'rojo',
+     ds:'El producto sigue vivo pero está agotado y no tiene ninguna OC en camino',
+     f:function(x){return !!x.nG&&x.est!=='N'&&x.de==='AGOTADO'}},
+    {k:'act3',g:'act',t:'Reemplazar pronto',tono:'naranja',
+     ds:'Inactivo con 20 unidades o menos: se acaba y no se repone',
+     f:function(x){return !!x.nG&&x.est==='N'&&x.de==='BAJA'}},
+    {k:'act4',g:'act',t:'Llega solo',tono:'azul',
+     ds:'Sin existencia hoy, pero con orden de compra en tránsito. No hay que tocarlo',
+     f:function(x){return !!x.nG&&x.de==='EN TRANSITO'}},
+
+    {k:'faltaE',g:'cob',t:'Estrella sin guía',
+     ds:'Todas las estrella que no están en ninguna guía',
+     f:function(x){return !x.nG&&x.mat==='ESTRELLA'}},
+    {k:'faltaI',g:'cob',t:'Imagen sin guía',
+     ds:'Todas las imagen que no están en ninguna guía',
+     f:function(x){return !x.nG&&x.mat==='IMAGEN'}}
+  ];
+  function foco(k){
+    for(var i=0;i<FOCOS.length;i++)if(FOCOS[i].k===k)return FOCOS[i];
+    return null;
+  }
 
   function s(v){return v==null?'':String(v)}
   function esc(v){return s(v).replace(/[&<>"]/g,function(c){
@@ -15834,6 +15888,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       if(filtro.tienda==='si'&&!f.nT)return false;
       if(filtro.tienda==='no'&&f.nT)return false;
       if(filtro.surtido&&f.sur!==filtro.surtido)return false;
+      if(filtro.foco){var fo=foco(filtro.foco);if(fo&&!fo.f(f))return false}
       return true;
     });
   }
@@ -15958,6 +16013,12 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
         return filaHtml(f)+(abierta===f.cod?detalleHtml(f):'');
       }).join('');
     }
+    var av=document.getElementById('v8500Foco'),fo=filtro.foco?foco(filtro.foco):null;
+    if(av){
+      av.innerHTML=fo?('<div class="v8500Aviso"><span><b>'+esc(fo.t)+'</b>'
+        +(filtro.cc?' · '+esc(filtro.cc.toLowerCase()):'')+' — '+esc(fo.ds)+'</span>'
+        +'<button type="button" id="v8500QuitarFoco">Quitar</button></div>'):'';
+    }
     var conG=0;
     todas.forEach(function(f){if(f.nG)conG++});
     var pie=document.getElementById('v8500Pie');
@@ -15993,6 +16054,114 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   }
 
   /* ---------- la vista ---------- */
+  /* ---------- los KPIs ---------- */
+  function kpis(){
+    var ix=indice();
+    if(!ix)return null;
+    var r={foco:{},cob:[]};
+    FOCOS.forEach(function(fo){
+      var a=ix.filas.filter(fo.f);
+      r.foco[fo.k]={
+        n:a.length,
+        core:a.filter(function(x){return x.cc==='CORE'}).length,
+        comp:a.filter(function(x){return x.cc==='COMPLEMENTO'}).length,
+        hay:a.filter(conDisp).length
+      };
+    });
+    ['ESTRELLA','IMAGEN'].forEach(function(m){
+      var a=ix.filas.filter(function(x){return x.mat===m}),
+          con=a.filter(function(x){return !!x.nG});
+      r.cob.push({
+        m:m,tot:a.length,con:con.length,
+        pct:a.length?Math.round(con.length/a.length*1000)/10:0,
+        falta:a.length-con.length,
+        foco:(m==='ESTRELLA'?'faltaE':'faltaI')
+      });
+    });
+    r.enGuia=ix.filas.filter(function(x){return !!x.nG}).length;
+    r.actualizar=r.foco.act1.n+r.foco.act2.n;
+    return r;
+  }
+
+  /* Una cifra clickeable. data-dv-cc opcional para que "core" y "complemento"
+     apliquen el foco y de paso el filtro de clasificacion. */
+  function cifra(k,valor,etq,cc){
+    var on=(filtro.foco===k&&(cc?filtro.cc===cc:!filtro.cc));
+    return '<button type="button" class="v8500Cif'+(on?' on':'')+'"'
+      +' data-dv-foco="'+esc(k)+'"'+(cc?' data-dv-cc="'+esc(cc)+'"':'')
+      +' title="Ver estos productos en la tabla">'
+      +'<b>'+fInt(valor)+'</b><i>'+esc(etq)+'</i></button>';
+  }
+
+  function bloquesHtml(){
+    var K=kpis();
+    if(!K)return '';
+    var h='';
+
+    /* bloque 1: la cola de trabajo para crear guias */
+    h+='<div class="card"><div class="chead"><div><div class="tt">Qué guía crear primero</div>'
+      +'<div class="ds">Productos que no están en ninguna guía, en el orden que fijó Visuals. '
+      +'Los niveles no se repiten entre sí: cada producto cuenta una sola vez, en el más alto '
+      +'que le corresponde. Toca cualquier cifra para verlos en la tabla.</div></div></div>'
+      +'<div class="cbody"><div class="v8500Prio">';
+    [['crear1','1'],['crear2','2'],['crear3','3']].forEach(function(par){
+      var fo=foco(par[0]),d=K.foco[par[0]];
+      h+='<div class="v8500PrioFila">'
+        +'<div class="v8500PrioN">'+par[1]+'</div>'
+        +'<div class="v8500PrioTit"><b>'+esc(fo.t)+'</b><span>'+esc(fo.ds)+'</span></div>'
+        +'<div class="v8500PrioCif">'
+          +cifra(par[0],d.n,'sin guía')
+          +cifra(par[0],d.core,'core','CORE')
+          +cifra(par[0],d.comp,'complemento','COMPLEMENTO')
+          +'<span class="v8500Cif plano"><b>'+fInt(d.hay)+'</b><i>con disponibilidad</i></span>'
+        +'</div></div>';
+    });
+    var tot=K.foco.crear1.n+K.foco.crear2.n+K.foco.crear3.n;
+    h+='</div><div class="v8500Nota">Cola priorizada: <b>'+fInt(tot)+' productos</b>. '
+      +'Al armar una guía, primero los core y después los complementos.</div></div></div>';
+
+    /* bloque 2: lo que ya esta montado y no se puede montar */
+    h+='<div class="card"><div class="chead"><div><div class="tt">Qué guía hay que actualizar</div>'
+      +'<div class="ds">De los '+fInt(K.enGuia)+' productos que están montados en una guía, '
+      +'<b>'+fInt(K.actualizar)+' no se pueden montar hoy</b> porque están agotados y sin orden de '
+      +'compra en camino. Lo que cambia según el estado no es si hay que actualizar, sino qué '
+      +'hacer.</div></div></div>'
+      +'<div class="cbody"><div class="v8500Tiles">';
+    ['act1','act2','act3','act4'].forEach(function(k){
+      var fo=foco(k),d=K.foco[k],on=(filtro.foco===k&&!filtro.cc);
+      h+='<button type="button" class="v8500Tile '+esc(fo.tono)+(on?' on':'')+'"'
+        +' data-dv-foco="'+esc(k)+'" title="Ver estos productos en la tabla">'
+        +'<span class="v8500TileN">'+fInt(d.n)+'</span>'
+        +'<span class="v8500TileT">'+esc(fo.t)+'</span>'
+        +'<span class="v8500TileD">'+esc(fo.ds)+'</span>'
+        +'<span class="v8500TileCc">core '+fInt(d.core)+' · complemento '+fInt(d.comp)+'</span>'
+        +'</button>';
+    });
+    h+='</div></div></div>';
+
+    /* bloque 3: cobertura, la cifra de seguimiento mes a mes */
+    h+='<div class="card"><div class="chead"><div><div class="tt">Cobertura de exhibición</div>'
+      +'<div class="ds">Qué parte de los productos que mandan exhibir está realmente en una '
+      +'guía. Es el porcentaje al que se le puede hacer seguimiento mes a mes.</div></div></div>'
+      +'<div class="cbody"><div class="v8500Cob">';
+    K.cob.forEach(function(c){
+      h+='<div class="v8500CobFila">'
+        +'<div class="v8500CobTit"><b>'+esc(c.m)+'</b>'
+          +'<span>'+fInt(c.con)+' de '+fInt(c.tot)+' en guía</span></div>'
+        +'<div class="v8500CobBar"><i style="width:'+c.pct+'%"></i></div>'
+        +'<div class="v8500CobPct">'+String(c.pct).replace('.',',')+' %</div>'
+        +'<div class="v8500CobCif">'+cifra(c.foco,c.falta,'sin guía')+'</div>'
+        +'</div>';
+    });
+    h+='</div></div></div>';
+    return h;
+  }
+
+  function pintarBloques(){
+    var cont=document.getElementById('v8500Kpis');
+    if(cont)cont.innerHTML=bloquesHtml();
+  }
+
   function panel(){
     var ix=indice(),
         ops=ESTADOS_DISP.map(function(e){
@@ -16024,6 +16193,8 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<button class="v8500Excel" type="button" id="v8500Excel" title="Descargar en Excel lo que se ve con los filtros de arriba">⬇ Excel</button>'
       +'</div></div></div>'
 
+      +'<div id="v8500Kpis">'+bloquesHtml()+'</div>'
+
       +'<div class="card"><div class="chead"><div><div class="tt">Filtros</div>'
       +'<div class="ds">El buscador va filtrando mientras escribes, por código o por nombre</div></div></div>'
       +'<div class="cbody"><div class="v8500Filtros">'
@@ -16050,7 +16221,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       +'<div class="ds">Toca el encabezado de una columna para ordenar, el nombre de una guía '
       +'para ver sus componentes, y el número de tiendas para ver cuáles son y con cuántas '
       +'unidades</div></div></div>'
-      +'<div class="cbody"><div class="v8500TablaWrap"><table class="v8500Tabla"><thead><tr id="v8500Cab">'
+      +'<div class="cbody"><div id="v8500Foco"></div><div class="v8500TablaWrap"><table class="v8500Tabla"><thead><tr id="v8500Cab">'
       +th('nombre','Producto','','v8500ColProd')
       +th('cat','Categoría')
       +th('lin','Línea')
@@ -16095,8 +16266,9 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
   }
   function limpiarFiltros(){
     filtro={q:'',cat:'',lin:'',sub:'',guia:'',queGuia:'',estado:'',
-            matriz:'',disp:'',cc:'',tienda:'',surtido:''};
+            matriz:'',disp:'',cc:'',tienda:'',surtido:'',foco:''};
     abierta='';
+    pintarBloques();
     pintarFiltros();
     sincronizar();
     mostrar=TOPE;
@@ -16120,6 +16292,28 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       if(!activo())return;
       var t=ev.target;
       if(t.closest&&t.closest('#v8500Limpiar')){limpiarFiltros();return}
+      if(t.closest&&t.closest('#v8500QuitarFoco')){
+        filtro.foco='';filtro.cc='';
+        abierta='';mostrar=TOPE;
+        pintarBloques();sincronizar();pintarTabla();
+        return;
+      }
+      var fc=t.closest?t.closest('[data-dv-foco]'):null;
+      if(fc){
+        var fk=s(fc.getAttribute('data-dv-foco')),fcc=s(fc.getAttribute('data-dv-cc'));
+        /* volver a tocar la misma cifra lo quita, para que el KPI funcione
+           como interruptor y no haya que ir a Limpiar filtros */
+        var igual=(filtro.foco===fk&&filtro.cc===fcc);
+        filtro.foco=igual?'':fk;
+        filtro.cc=igual?'':fcc;
+        abierta='';mostrar=TOPE;
+        pintarBloques();sincronizar();pintarTabla();
+        if(!igual){
+          var w=document.getElementById('v8500Foco');
+          if(w&&w.scrollIntoView)try{w.scrollIntoView({block:'center',behavior:'smooth'})}catch(_){}
+        }
+        return;
+      }
       if(t.closest&&t.closest('#v8500Mas')){mostrar+=TOPE;pintarTabla();return}
       if(t.closest&&t.closest('#v8500Excel')){exportar();return}
       var tb=t.closest?t.closest('.v8500Tiendas:not(.cero)'):null;
@@ -16170,6 +16364,7 @@ try{ if(window.LlaveroLog && window.LLAVERO_LOG_URL) window.LlaveroLog.configura
       else filtro[campo]=ev.target.value;
       abierta='';
       mostrar=TOPE;
+      if(campo==='cc')pintarBloques();
       pintarTabla();
     });
     cont.__v8500=true;

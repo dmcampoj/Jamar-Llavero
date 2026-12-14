@@ -7841,3 +7841,76 @@ table.v8500GuiaTabla{min-width:1180px}
 @media(max-width:700px){
   table.v8500Tabla td.v8500ColProd,table.v8500Tabla th.v8500ColProd{position:static;box-shadow:none}
 }
+
+/* ==== V86.520 · Dashboard de Visuals · los KPIs de brechas ==== */
+.v8500Prio{display:flex;flex-direction:column;gap:2px}
+.v8500PrioFila{display:flex;align-items:center;gap:14px;padding:11px 2px;
+  border-bottom:1px solid var(--line)}
+.v8500Prio .v8500PrioFila:last-child{border-bottom:0}
+.v8500PrioN{flex:0 0 26px;width:26px;height:26px;border-radius:50%;
+  background:var(--brand);color:#fff;font-weight:800;font-size:13px;
+  display:flex;align-items:center;justify-content:center}
+.v8500PrioTit{flex:1 1 auto;min-width:0}
+.v8500PrioTit b{display:block;font-size:14px;color:var(--ink)}
+.v8500PrioTit span{display:block;font-size:12px;color:var(--ink3);margin-top:2px}
+.v8500PrioCif{flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap}
+
+.v8500Cif{display:flex;flex-direction:column;align-items:center;gap:1px;
+  min-width:86px;padding:7px 11px;border:1px solid var(--line2);border-radius:9px;
+  background:#fff;cursor:pointer;font:inherit;transition:border-color .12s,background .12s}
+.v8500Cif:hover{border-color:var(--brand);background:var(--brandSoft,#fdf2f3)}
+.v8500Cif.on{border-color:var(--brand);background:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.v8500Cif.on b,.v8500Cif.on i{color:#fff}
+.v8500Cif.plano{cursor:default;background:transparent;border-style:dashed}
+.v8500Cif.plano:hover{border-color:var(--line2);background:transparent}
+.v8500Cif b{font-size:17px;font-weight:800;color:var(--ink);line-height:1.1}
+.v8500Cif i{font-style:normal;font-size:10.5px;color:var(--ink3);
+  text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+
+.v8500Nota{margin-top:12px;padding-top:11px;border-top:1px solid var(--line);
+  font-size:12.5px;color:var(--ink3)}
+.v8500Nota b{color:var(--ink)}
+
+.v8500Tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:11px}
+.v8500Tile{display:flex;flex-direction:column;gap:3px;text-align:left;
+  padding:13px 14px;border:1px solid var(--line2);border-left-width:4px;border-radius:11px;
+  background:#fff;cursor:pointer;font:inherit;transition:box-shadow .12s,transform .12s}
+.v8500Tile:hover{box-shadow:0 2px 8px rgba(0,0,0,.09);transform:translateY(-1px)}
+.v8500Tile.on{box-shadow:0 0 0 2px var(--brand) inset,0 2px 8px rgba(0,0,0,.09)}
+.v8500Tile.rojo{border-left-color:#c8313f}
+.v8500Tile.naranja{border-left-color:#d98324}
+.v8500Tile.azul{border-left-color:#2b6cb0}
+.v8500TileN{font-size:25px;font-weight:800;color:var(--ink);line-height:1.05}
+.v8500TileT{font-size:13.5px;font-weight:700;color:var(--ink)}
+.v8500Tile.rojo .v8500TileT{color:#c8313f}
+.v8500Tile.naranja .v8500TileT{color:#b56d18}
+.v8500Tile.azul .v8500TileT{color:#2b6cb0}
+.v8500TileD{font-size:11.5px;color:var(--ink3);line-height:1.35}
+.v8500TileCc{margin-top:5px;padding-top:6px;border-top:1px solid var(--line);
+  font-size:11px;color:var(--ink3)}
+
+.v8500Cob{display:flex;flex-direction:column;gap:3px}
+.v8500CobFila{display:flex;align-items:center;gap:14px;padding:11px 2px;
+  border-bottom:1px solid var(--line)}
+.v8500Cob .v8500CobFila:last-child{border-bottom:0}
+.v8500CobTit{flex:0 0 185px}
+.v8500CobTit b{display:block;font-size:14px;color:var(--ink)}
+.v8500CobTit span{display:block;font-size:11.5px;color:var(--ink3);margin-top:2px}
+.v8500CobBar{flex:1 1 auto;height:9px;border-radius:5px;background:var(--line);overflow:hidden}
+.v8500CobBar i{display:block;height:100%;border-radius:5px;background:var(--brand)}
+.v8500CobPct{flex:0 0 58px;text-align:right;font-size:16px;font-weight:800;color:var(--ink)}
+.v8500CobCif{flex:0 0 auto}
+
+.v8500Aviso{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-bottom:11px;padding:9px 13px;border:1px solid var(--brand);border-radius:9px;
+  background:var(--brandSoft,#fdf2f3);font-size:12.5px;color:var(--ink2)}
+.v8500Aviso b{color:var(--brand)}
+.v8500Aviso button{border:1px solid var(--brand);background:#fff;color:var(--brand);
+  border-radius:7px;padding:4px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.v8500Aviso button:hover{background:var(--brand);color:#fff}
+
+@media(max-width:760px){
+  .v8500PrioFila,.v8500CobFila{flex-wrap:wrap}
+  .v8500CobTit{flex:1 1 100%}
+  .v8500PrioCif{width:100%}
+}
